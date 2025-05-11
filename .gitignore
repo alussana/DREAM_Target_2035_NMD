@@ -1,0 +1,11 @@
+.nextflow*
+.vscode
+.kaggle
+*.tmp
+*.bck
+*_OLD_*
+bin/*_template.py
+misc/*flowchart.svg.*
+env/*sif
+data/
+wandb.key

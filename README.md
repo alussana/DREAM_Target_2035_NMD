@@ -1,0 +1,43 @@
+# DREAM Target 2035 Challenge - Nonsense-mediated Decay Team
+
+## Build the container image
+
+Requires [Docker](https://www.docker.com) and [Apptainer](https://apptainer.org).
+
+```bash
+docker build -t dream_target_2035_nmd - < env/Dockerfile
+docker save -o env/dream_target_2035_nmd.tar.gz dream_target_2035_nmd
+singularity build env/dream_target_2035_nmd.sif docker-archive://env/dream_target_2035_nmd.tar.gz
+```
+
+## WandB key
+
+Save [your WandB key](https://wandb.ai/authorize) in `wandb.key`. The workflow will look for this file to automatically save the logs and the artifacts that will be generated during the training of the models:
+
+```bash
+echo "<YOUR_WANB_API_KEY>" > wandb.key
+```
+
+## Customise `nextflow.config`
+
+Modify `process.executor`, `process.queue`, `workDir`, and `env.out_dir` according to the infrastructure where the workflow will be executed. Find the Nextflow [configuration file](https://www.nextflow.io/docs/latest/config.html) documentation.
+
+Set `params.torch_cache_dir` according to your preference.
+
+Alternatively, as a minimal example to run the workflow locally, just replace the `nextflow.config` with `misc/nextflow-local.config` (a backup `nextflow.config~` will be created):
+
+```bash
+mv misc/nextflow-local.config nextflow.config -b
+```
+
+## Dataset
+
+Data for model training and for inference need to be added manually at the locations specified in `${env.step_1_train_pq}` and `${env.step_1_test_pq}`. These files can be downloaded from [Aircheck](https://aircheck.ai/datasets) and [Synapse](https://www.synapse.org/Synapse:syn66351346), respectively.
+
+## Run the workflow
+
+```bash
+nextflow run main.nf -resume -c nextflow.config -with-dag misc/flowchart.svg
+```
+
+![flowchart](misc/flowchart.svg)
