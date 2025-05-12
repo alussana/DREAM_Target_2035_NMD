@@ -8,6 +8,7 @@ include { concatenate } from './modules/utils'
 include { read_wandb_key } from './modules/utils'
 
 include { assign_clusters } from './modules/dataset'
+include { viz_clusters } from './modules/dataset'
 
 
 workflow STEP_1_TRAIN_DATASET {
@@ -17,6 +18,8 @@ workflow STEP_1_TRAIN_DATASET {
         dataset_pq = Channel.fromPath("${step_1_train_pq}")
 
         dataset_clustered_pq = assign_clusters( dataset_pq )
+
+        viz_clusters( dataset_clustered_pq )
 
     emit:
         dataset_clustered_pq

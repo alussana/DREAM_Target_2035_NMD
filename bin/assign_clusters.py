@@ -7,6 +7,9 @@ import dask.dataframe as dd
 import dask.array as da
 from rdkit import DataStructs
 from rdkit.ML.Cluster import Butina
+from sklearn.cluster import MiniBatchKMeans, DBSCAN
+import multiprocessing
+from functools import partial
 
 
 def read_parquet_file(file_path, columns=None, nrows=None):
@@ -27,68 +30,119 @@ def process_column_to_array(df, column_name):
         return np.stack(df[column_name])
 
 
-
-def cluster_fingerprints(fp_array, cutoff=0.2):
+def tanimoto_distance_batch(fp_array, start_idx, end_idx, threshold=0.6):
     """
-    Cluster molecular fingerprints using the Butina algorithm.
-
-    Parameters:
-    -----------
-    fp_array : numpy.ndarray
-        A 2D numpy array where each row represents a molecular fingerprint
-    cutoff : float, optional (default=0.2)
-        The similarity cutoff. Molecules with similarity >= (1-cutoff) will be grouped together.
-        Lower values create more clusters.
-
-    Returns:
-    --------
-    numpy.ndarray
-        An array of integers the same length as fp_array's first dimension,
-        where each integer represents the cluster ID for the corresponding molecule.
+    Calculate Tanimoto distances for a batch of fingerprints against all others,
+    but only return indices of pairs that meet the similarity threshold.
     """
-    # Calculate the number of molecules
-    num_mols = fp_array.shape[0]
-
-    # Calculate the distance matrix (using Tanimoto distance)
-    distance_matrix = []
+    similar_pairs = []
     
-    for i in range(num_mols):
-        distances = []
-
-        for j in range(i):
-            # Convert the fingerprints to explicit bit vectors
-            numpy_fp1 = np.array(fp_array[i])
-            numpy_fp2 = np.array(fp_array[j])
-            bitvect1 = DataStructs.ExplicitBitVect(len(numpy_fp1))
-            bitvect2 = DataStructs.ExplicitBitVect(len(numpy_fp2))
-
-            # Set the bits that are 1 in the numpy array
-            for i, bit in enumerate(numpy_fp1):
+    # Convert batch fingerprints to RDKit ExplicitBitVect objects once
+    batch_bitvects = []
+    for i in range(start_idx, end_idx):
+        numpy_fp = np.array(fp_array[i])
+        bitvect = DataStructs.ExplicitBitVect(len(numpy_fp))
+        for bit_idx, bit in enumerate(numpy_fp):
+            if bit:
+                bitvect.SetBit(bit_idx)
+        batch_bitvects.append(bitvect)
+    
+    # Convert all other fingerprints to RDKit ExplicitBitVect objects once
+    all_bitvects = []
+    for i in range(len(fp_array)):
+        if i < start_idx or i >= end_idx:  # Skip batch molecules
+            numpy_fp = np.array(fp_array[i])
+            bitvect = DataStructs.ExplicitBitVect(len(numpy_fp))
+            for bit_idx, bit in enumerate(numpy_fp):
                 if bit:
-                    bitvect1.SetBit(i)
-                    
-            for i, bit in enumerate(numpy_fp2):
-                if bit:
-                    bitvect2.SetBit(i)
+                    bitvect.SetBit(bit_idx)
+            all_bitvects.append((i, bitvect))
+    
+    # For each fingerprint in the batch
+    for batch_idx, batch_bitvect in enumerate(batch_bitvects):
+        fp_idx = start_idx + batch_idx
+        
+        # Compare with all fingerprints (except those already processed)
+        for other_idx, other_bitvect in all_bitvects:
+            if other_idx < fp_idx:  # Avoid duplicate comparisons
+                similarity = DataStructs.TanimotoSimilarity(batch_bitvect, other_bitvect)
+                if similarity >= threshold:
+                    similar_pairs.append((fp_idx, other_idx, 1.0 - similarity))
+    
+    return similar_pairs
 
-            # Calculate Tanimoto similarity
-            distance = 1 - DataStructs.TanimotoSimilarity(bitvect1, bitvect2)
 
-            # Append the distance to the list
-            distances.append(distance)
-
-        # obtain the distance matrix
-        distance_matrix.extend(distances)
-
-    # Cluster the data using Butina algorithm
-    clusters = Butina.ClusterData(distance_matrix, num_mols, cutoff, isDistData=True)
-
+def parallel_tanimoto_clustering(fp_array, cutoff=0.2, similarity_threshold=0.6, batch_size=1000):
+    """
+    Parallelized implementation of Tanimoto distance calculation and Butina clustering
+    """
+    num_mols = fp_array.shape[0]
+    
+    # Break the molecules into batches for parallel processing
+    num_cpus = multiprocessing.cpu_count()
+    
+    batches = []
+    for i in range(0, num_mols, batch_size):
+        end_idx = min(i + batch_size, num_mols)
+        batches.append((i, end_idx))
+    
+    # Process batches in parallel
+    pool = multiprocessing.Pool(processes=num_cpus)
+    batch_func = partial(tanimoto_distance_batch, fp_array, threshold=1.0-cutoff)
+    results = []
+    
+    for i, (start_idx, end_idx) in enumerate(batches):
+        results.append(pool.apply_async(batch_func, (start_idx, end_idx)))
+    
+    # Collect all distance pairs that meet the threshold
+    distance_data = []
+    mol_indices = set()
+    
+    for i, result in enumerate(results):
+        batch_distances = result.get()
+        distance_data.extend(batch_distances)
+        for fp_idx, other_idx, _ in batch_distances:
+            mol_indices.add(fp_idx)
+            mol_indices.add(other_idx)
+    
+    pool.close()
+    pool.join()
+    
+    # Format distance data for Butina algorithm
+    dists = []
+    for i, j, dist in distance_data:
+        dists.append((i, j, dist))
+    
+    # Cluster only molecules that have significant similarities
+    clusters = Butina.ClusterData(dists, num_mols, cutoff, isDistData=True)
+    
     # Convert clustering results to array of cluster IDs
-    cluster_assignments = np.zeros(num_mols, dtype=np.int32)
+    cluster_assignments = np.zeros(num_mols, dtype=np.int32) - 1  # -1 for unclustered molecules
     for cluster_idx, cluster in enumerate(clusters):
         for mol_idx in cluster:
             cluster_assignments[mol_idx] = cluster_idx
+    
+    # Assign remaining molecules to their own singleton clusters
+    next_cluster_id = max(cluster_assignments) + 1
+    for i in range(num_mols):
+        if cluster_assignments[i] == -1:
+            cluster_assignments[i] = next_cluster_id
+            next_cluster_id += 1
+    
+    return cluster_assignments
 
+
+def kmeans_clustering(fp_array, n_clusters=1000, batch_size=1000, random_state=42):
+    """
+    Use MiniBatchKMeans for faster clustering of large datasets
+    """
+    kmeans = MiniBatchKMeans(
+        n_clusters=n_clusters,
+        batch_size=batch_size,
+        random_state=random_state,
+        verbose=1
+    )
+    cluster_assignments = kmeans.fit_predict(fp_array)
     return cluster_assignments
 
 
@@ -96,36 +150,45 @@ def cluster_fingerprints(fp_array, cutoff=0.2):
 input_pq = "input/parquet_file.pq"
 fp_col = "ECFP4"
 cutoff = 0.4
+method = "kmeans"
+n_clusters = 30
 out_pq = "dataset/train_clustered.pq"
 """
 
-
 def main():
+    # Parse command line arguments
     input_pq = sys.argv[1]
     fp_col = sys.argv[2]
     cutoff = float(sys.argv[3])
-    out_pq = sys.argv[4]
-
-    # load all fingerprints of the fp_col type
+    method = sys.argv[4]
+    n_clusters = int(sys.argv[5])
+    out_pq = sys.argv[6]
+    
+    # Load fingerprints
     df = read_parquet_file(input_pq, columns=[fp_col])
-
-    # convert the column to a numpy array
     fp_array = process_column_to_array(df, fp_col)
+    
+    # Choose clustering method
+    if method == "kmeans":
+        cluster_id = kmeans_clustering(fp_array, n_clusters=n_clusters)
+    elif method == "tanimoto":
+        cluster_id = parallel_tanimoto_clustering(fp_array, cutoff=cutoff)
+    else:
+        print(f"Unknown method: {method}; method must be 'kmeans' or 'tanimoto'")
+        sys.exit(1)
+    
+    # Add cluster ID to the parquet dataset
+    # Read the full dataset with pandas
+    full_df = pd.read_parquet(input_pq)
 
-    # clouster fingerprints, get cluster id for each molecule
-    cluster_id = cluster_fingerprints(fp_array=fp_array, cutoff=cutoff)
+    # Add cluster IDs
+    full_df["CLUSTER_ID"] = cluster_id
 
-    # add cluster id to the parquet dataset as a new column "CLUSTER_ID"
-    ddf = dd.read_parquet(input_pq)
-    dask_array = da.from_array(cluster_id, chunks=ddf.partitions.npartitions)
-    ddf["CLUSTER_ID"] = dask_array
-
-    # save the new parquet dataset
-    ddf.to_parquet(
+    # Write back to parquet
+    full_df.to_parquet(
         out_pq,
         engine="pyarrow",
-        compression="snappy",
-        write_options={"use_compression": True},
+        compression="snappy"
     )
 
 
