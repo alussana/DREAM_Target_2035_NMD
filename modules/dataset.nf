@@ -305,3 +305,39 @@ process make_inference_deldataset {
     """
 
 }
+
+/*
+Use the pre-trained model described in Wellnitz et al. 2024 to predict the
+binding probabilities. The input parquet should contain columns corresponding
+to the FP used in the GBT-Big model: FCFP6 and ATOMPAIR.
+
+Refs:
+- https://chemrxiv.org/engage/chemrxiv/article-details/670840a551558a15efbab1ff
+- https://github.com/jimmyjbling/SGC-DEL-ML-WDR91
+*/
+process predict_wellnitz_2024 {
+    memory '64 GB'
+    cpus 1
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/*.pq',
+                mode: 'copy'
+
+    input:
+        path 'input/gbt_big.pkl'
+        path 'input/parquet_file.pq'
+
+    output:
+        path 'dataset/train_with_wellnitz_pred.pq'
+
+    script:
+    """
+    mkdir -p dataset
+
+    wellnitz_2024.py \
+        predict \
+        --model input/gbt_big.pkl \
+        --data input/parquet_file.pq \
+        --out_pq dataset/train_with_wellnitz_pred.pq
+    """
+}

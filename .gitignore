@@ -9,4 +9,6 @@ bin/*_template.py
 misc/*flowchart.svg.*
 env/*sif
 data/
+dataset/
+workflow/
 wandb.key
