@@ -341,3 +341,29 @@ process predict_wellnitz_2024 {
         --out_pq dataset/train_with_wellnitz_pred.pq
     """
 }
+
+process validate_wellnitz_2024 {
+    memory '64 GB'
+    cpus 1
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/*.pq',
+                mode: 'copy'
+
+    input:
+        path 'input/parquet_file.pq'
+
+    output:
+        path 'dataset/train_with_wellnitz_auc.png'
+
+    script:
+    """
+    mkdir -p dataset
+
+    wellnitz_2024.py \
+        validate \
+        --data input/parquet_file.pq \
+        --pred_column "WELLNITZ_2024_PRED" \
+        --out_png dataset/train_with_wellnitz_auc.png
+    """
+}

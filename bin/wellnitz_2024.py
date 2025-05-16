@@ -5,6 +5,10 @@ Most of this code code comes from https://github.com/jimmyjbling/SGC-DEL-ML-WDR9
 Modifications:
 - Added the `screen_fingerprints` method to the Model class
 - Added the prdedict, train, validate, and main functions (WIP)
+
+For convenience, this script only works with the GBT-Big model, which uses three
+predictors: FCFP6, binary FCFP6, and ATOMPAIR. Thus, the parquet files
+need to have, at a minimum, two columns, 'FCFP6' and 'ATOMPAIR'.
 """
 
 import argparse
@@ -28,10 +32,14 @@ from lightgbm import LGBMClassifier
 from rdkit.Avalon import pyAvalonTools
 from rdkit.Chem import AllChem, rdMolDescriptors, MolFromSmiles
 from rdkit.Chem import RDKFingerprint
+
+# for validation (maybe not all used atm)
 from sklearn.metrics import precision_score, recall_score, roc_auc_score, balanced_accuracy_score, \
-    average_precision_score
+    average_precision_score, roc_curve, precision_score, f1_score, accuracy_score, \
+    precision_recall_curve
 from sklearn.model_selection import StratifiedGroupKFold, StratifiedShuffleSplit
 from tqdm import tqdm
+import matplotlib.pyplot as plt
 
 
 # Some quick helper func to make things easier
@@ -491,8 +499,38 @@ class Model:
         return pd.DataFrame(overall_res_ensemble)
 
 
-def train(data_path, out_pkl):
-    pass
+def train(data_path, out_pkl, clusters = None):
+    """
+    This function shows an example of how the original code can be used to train
+    a GBT-Big model.
+
+    Arguments:
+    - data_path: path to parquet file with training data (mandatory columns: LABEL, FCFP6, ATOMPAIR)
+    - out_pkl: path to output trained model pickle file
+    - clusters: either ndarray or path to pickle file containing ndarray with cluster labels, one for each row of input data
+    """
+    df = pl.read_parquet(data_path, columns=["LABEL", "FCFP6", "ATOMPAIR"])
+    # Convert to a 2d array
+    fcfp6 = np.stack(df["FCFP6"])
+    bfcfp6 = (fcfp6 > 0).astype(np.int32)
+    atompair = np.stack(df["ATOMPAIR"])
+    train_data = {
+        "2048-bFCFP6": bfcfp6,
+        "2048-FCFP6": fcfp6,
+        "Atom Pair FP": atompair,
+    }
+    binary_labels = df["LABEL"].to_numpy()
+
+    m = Model()
+    m.fit(
+        train_data = train_data,
+        binary_labels = binary_labels,
+        clusters = clusters,
+        ensemble = 5,
+    )
+
+    with open(out_pkl, "wb") as f:
+        pickle.dump(m)
 
 
 def predict(model_path, data_path, out_pq):
@@ -531,8 +569,30 @@ def predict(model_path, data_path, out_pq):
     )
 
 
-def validate(data_path):
-    pass
+def validate(data_path, out_png, pred_column = "WELLNITZ_2024_PRED"):
+    """
+    Takes a parquet file with columns "LABEL" and "${pred_column}" and
+    calculates performance metrics.
+
+    Arguments:
+    - data_path: path to a parquet with the training data and predicted labels
+    - out_png: path to output png file with ROC curve and AUC
+    """
+    df = pl.read_parquet(data_path, columns=["LABEL", pred_column])
+    pred = df[pred_column].to_numpy()
+    label = df["LABEL"].to_numpy()
+
+    fpr, tpr, _ = roc_curve(label, pred)
+    auc_score = roc_auc_score(label, pred)
+    ppv = plate_ppv(label, pred)
+    plt.figure()
+    plt.plot(fpr, tpr, label=f'AUC = {auc_score:.2f}, PPV = {ppv}')
+    plt.plot([0, 1], [0, 1], linestyle='--', color='gray')
+    plt.xlabel('False Positive Rate')
+    plt.ylabel('True Positive Rate')
+    plt.title('ROC Curve')
+    plt.legend(loc='lower right')
+    plt.savefig(out_png)
 
 
 def main():
@@ -540,8 +600,11 @@ def main():
     
     subparsers = parser.add_subparsers(dest='command', required=True, help='Command to execute')
     
-    # Subparser for the "train" command (TODO)
+    # Subparser for the "train" command
     train_parser = subparsers.add_parser('train', help='Train a model')
+    train_parser.add_argument('--data', type=str, required=True, help='Path to the data file')
+    train_parser.add_argument('--out_pkl', type=str, required=True, help='Path to the output file containing the pickled trained model')
+    train_parser.add_argument('--clusters', type=str, required=False, help='Path to a pickle file containing an ndarray with cluster labels, one for each row of input data')
     
     # Subparser for the "predict" command
     predict_parser = subparsers.add_parser('predict', help='Make predictions with a trained model')
@@ -549,16 +612,22 @@ def main():
     predict_parser.add_argument('--data', type=str, required=True, help='Path to the data file')
     predict_parser.add_argument('--out_pq', type=str, required=True, help='Path to the output file (same as data file, but with one extra column, WELLNITZ_2024_PRED)')
     
-    # Subparser for the "validate" command (TODO)
+    # Subparser for the "validate" command
     validate_parser = subparsers.add_parser('validate', help='Validate a prediction')
+    validate_parser.add_argument('--data', type=str, required=True, help='Path to a "predicted" data file')
+    validate_parser.add_argument('--pred_column', type=str, required=True, help='Column name with the prediction')
+    validate_parser.add_argument('--out_png', type=str, required=True, help='Path to output png file with ROC curve plot')
 
     # Parse the arguments
     args = parser.parse_args()
     
     if args.command == 'train':
         print("Training the model...")
-        raise NotImplementedError()
-        # Add your training logic here
+        data_path = args.data
+        out_pkl = args.out_pkl
+        clusters = args.clusters
+        print(f"Training the GBT-Big model on data from {data_path}")
+        train(data_path, out_pkl, clusters=clusters)
     elif args.command == 'predict':
         model_path = args.model
         data_path = args.data
@@ -567,7 +636,10 @@ def main():
         predict(model_path, data_path, out_pq)
     elif args.command == 'validate':
         print("Validating the model...")
-        raise NotImplementedError()
+        data_path = args.data
+        out_png = args.out_png
+        pred_column = args.pred_column
+        validate(data_path, out_png, pred_column=pred_column)
         # Add your validation logic here
     else:
         print("Invalid command")

@@ -19,6 +19,7 @@ include { fit_delvae } from './modules/model_runs'
 include { inference_dalvae } from './modules/model_runs'
 
 include { predict_wellnitz_2024 } from './modules/dataset'
+include { validate_wellnitz_2024 } from './modules/dataset'
 
 
 workflow STEP_1_TRAIN_DATASET {
@@ -121,6 +122,21 @@ workflow STEP_1_PREDICT_WELLNITZ_TRAIN_DATASET {
     main:
         // TMP: for now we are using a locally stored dataset
         dataset_pq = Channel.fromPath("${step_1_train_pq}")
+        pretrained_model = Channel.fromPath("${wellnitz_gbt_big_model}")
+
+        dataset_with_wellnitz_pred_pq = predict_wellnitz_2024( pretrained_model, dataset_pq )
+        dataset_with_wellnitz_pred_png = validate_wellnitz_2024( dataset_with_wellnitz_pred_pq )
+
+    emit:
+        dataset_with_wellnitz_pred_pq
+
+}
+
+workflow STEP_1_PREDICT_WELLNITZ_TEST_DATASET {
+
+    main:
+        // TMP: for now we are using a locally stored dataset
+        dataset_pq = Channel.fromPath("${step_1_test_pq}")
         pretrained_model = Channel.fromPath("${wellnitz_gbt_big_model}")
 
         dataset_with_wellnitz_pred_pq = predict_wellnitz_2024( pretrained_model, dataset_pq )
