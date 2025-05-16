@@ -17,3 +17,6 @@ RUN pip3 install chardet
 RUN pip3 install rdkit==2024.9.6
 RUN pip3 install lightgbm==4.6.0
 RUN pip3 install tqdm==4.67.1
+RUN pip3 install pyarrow==20.0.0
+RUN pip3 install dask==2025.4.1
+RUN pip3 install umap-learn==0.5.7

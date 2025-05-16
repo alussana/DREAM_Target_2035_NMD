@@ -1,0 +1,51 @@
+#!/usr/bin/env python
+
+import torch
+import pytorch_lightning as pl
+from pytorch_lightning.loggers import WandbLogger
+import wandb
+
+import sys
+
+from delvae.model import DELVAE
+from delvae.dataloader import create_dataloaders
+
+
+def main():
+    # parse command line arguments
+    dataset_pt = sys.argv[1]
+    val_cluster = int(sys.argv[2])
+
+    # initialise the wandb logger and name your wandb project
+    wandb_logger = WandbLogger(project='nonsense-mediated-decay', name=f'DELVAE_cv_{val_cluster}')
+
+    # Load the custom Pytorch dataset (weights_only=False as the source is trusted)  
+    dataset = torch.load(dataset_pt, weights_only=False)
+    
+    # Create DataLoaders with validation cluster = val_cluster
+    train_loader, val_loader = create_dataloaders(dataset, val_cluster=val_cluster, batch_size=128)
+    
+    # Initialize the model
+    model = DELVAE(
+        classifier_dims=[512, 256],
+        learning_rate=1e-4
+    )  
+
+    # Initialize the trainer
+    trainer = pl.Trainer(
+        max_epochs=50,
+        accelerator='auto',
+        logger=wandb_logger,
+    )
+
+    # Train the model
+    trainer.fit(model, train_loader, val_loader)
+
+    wandb.finish()
+
+    # Save the model
+    torch.save(model.state_dict(), 'delvae_model.pth')
+
+
+if __name__ == "__main__":
+    main()

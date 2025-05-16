@@ -9,20 +9,52 @@ include { read_wandb_key } from './modules/utils'
 
 include { assign_clusters } from './modules/dataset'
 include { viz_clusters } from './modules/dataset'
+include { make_deldataset } from './modules/dataset'
+
+include { train_valid_dalvae } from './modules/model_runs'
 
 
 workflow STEP_1_TRAIN_DATASET {
 
     main:
-        // TMP: for now we are using a locally stored dataset
+        // TMP: for now we are using locally stored data
         dataset_pq = Channel.fromPath("${step_1_train_pq}")
 
-        dataset_clustered_pq = assign_clusters( dataset_pq )
+        // assign molecules to clusters based on molecular similarity
+        clustered_pq = assign_clusters( dataset_pq )
 
-        viz_clusters( dataset_clustered_pq )
+        // visualize the clusters assigned by assign_clusters()
+        viz_clusters( clustered_pq )
+
+        // make Pytorch dataset
+        dataset_pt = make_deldataset( clustered_pq )
 
     emit:
-        dataset_clustered_pq
+        dataset_pq
+        dataset_pt
+
+}
+
+
+workflow STEP_1_CV {
+
+    take:
+        dataset_pt
+        wandb_key
+
+    main:
+        // list of cross validation folds: 1 to k
+        partitions = Channel.from(0..params.k_fold)
+
+        // combine the Pytorch Dataset with the fold id
+        cv_input_ch = partitions.combine(dataset_pt)
+
+        // run cross validation of DELVAE model
+        train_valid_dalvae( cv_input_ch, wandb_key )
+
+        // run cross validation of DELVA model
+        //train_valid_cv_delva( cv_input_ch, wandb_key )
+
 
 }
 
@@ -36,31 +68,15 @@ workflow STEP_1_TRAIN_DATASET {
 }*/
 
 
-/*workflow STEP_1_TRAIN_MODEL_BASELINE {
-
-    take:
-        dataset_clustered_pq
-        wandb_key
-
-    main:
-        partitions = Channel.from(0..${params.k_fold})
-        cv_input_ch = partitions.combine(dataset_clustered_pq)
-        run_crossval( cv_input_ch, wandb_key )
-
-}*/
-
-
 workflow STEP_1 {
 
     take:
         wandb_key
 
     main:
-        train_dataset_clustered_pq = STEP_1_TRAIN_DATASET()
+        train_dataset = STEP_1_TRAIN_DATASET()
 
-        // test_dataset_clustered_pq = STEP_1_TEST_DATASET()
-
-        // model_baseline = STEP_1_TRAIN_MODEL_BASELINE( train_dataset_clustered_pq, wandb_key )
+        STEP_1_CV( train_dataset.dataset_pt, wandb_key )
 
 }
 

@@ -3,8 +3,6 @@
 import sys
 import pandas as pd
 import numpy as np
-import dask.dataframe as dd
-import dask.array as da
 from rdkit import DataStructs
 from rdkit.ML.Cluster import Butina
 from sklearn.cluster import MiniBatchKMeans, DBSCAN

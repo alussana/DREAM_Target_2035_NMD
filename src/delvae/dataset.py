@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+
+from torch.utils.data import Dataset
+
+
+class DELDataset(Dataset):
+    def __init__(
+        self, ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON, CLUSTER_ID, y
+    ):
+        """
+        Initialize the dataset with input tensors and target tensor.
+        Args:
+            ECFP4 (torch.Tensor): The ECFP4 input tensor.
+            ECFP6 (torch.Tensor): The ECFP6 input tensor.
+            FCFP4 (torch.Tensor): The FCFP4 input tensor.
+            FCFP6 (torch.Tensor): The FCFP6 input tensor.
+            TOPTOR (torch.Tensor): The TOPTOR input tensor.
+            MACCS (torch.Tensor): The MACCS input tensor.
+            RDK (torch.Tensor): The RDK input tensor.
+            AVALON (torch.Tensor): The AVALON input tensor.
+            CLUSTER_ID (torch.Tensor): The cluster ID tensor.
+            y (torch.Tensor): The target output tensor.
+        """
+        assert (
+            len(ECFP4)
+            == len(ECFP6)
+            == len(FCFP4)
+            == len(FCFP6)
+            == len(TOPTOR)
+            == len(MACCS)
+            == len(RDK)
+            == len(AVALON)
+            == len(CLUSTER_ID)
+            == len(y)
+        ), "All tensors must have the same number of examples."
+        self.ECFP4 = ECFP4
+        self.ECFP6 = ECFP6
+        self.FCFP4 = FCFP4
+        self.FCFP6 = FCFP6
+        self.TOPTOR = TOPTOR
+        self.MACCS = MACCS
+        self.RDK = RDK
+        self.AVALON = AVALON
+        self.CLUSTER_ID = CLUSTER_ID
+        self.y = y
+
+    def __len__(self):
+        # Returns the number of examples in the dataset
+        return len(self.y)
+
+    def __getitem__(self, idx):
+        # Returns a single example as a tuple (ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON, CLUSTER_ID, y)
+        return (
+            self.ECFP4[idx],
+            self.ECFP6[idx],
+            self.FCFP4[idx],
+            self.FCFP6[idx],
+            self.TOPTOR[idx],
+            self.MACCS[idx],
+            self.RDK[idx],
+            self.AVALON[idx],
+            self.CLUSTER_ID[idx],
+            self.y[idx],
+        )
