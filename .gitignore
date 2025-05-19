@@ -1,6 +1,7 @@
 .nextflow*
 .vscode
 .kaggle
+*__pycache__*
 *.tmp
 *.bck
 *_OLD_*

@@ -177,5 +177,26 @@ class DELVAE(pl.LightningModule):
         
         return bce_loss
     
+    def predict_step(self, batch, batch_idx):
+        # Process inputs through respective VAEs
+        latent_vectors = []
+        
+        for fp_type, vae in self.vaes.items():
+            x = batch[fp_type]
+            # We only need the latent vectors for prediction
+            mu, log_var = vae.encode(x)
+            z = vae.reparameterize(mu, log_var)
+            
+            # Store latent vector
+            latent_vectors.append(z)
+        
+        # Concatenate all latent representations
+        combined_latent = torch.cat(latent_vectors, dim=1)
+        
+        # Feed to classifier to get predictions
+        prediction = self.classifier(combined_latent)
+        
+        return prediction
+    
     def configure_optimizers(self):
         return Adam(self.parameters(), lr=self.learning_rate)

@@ -43,8 +43,11 @@ def main():
 
     wandb.finish()
 
-    # Save the model
-    torch.save(model.state_dict(), 'delvae_model.pth')
+    # Save the model state_dict
+    #torch.save(model.state_dict(), 'delvae_model.pth')
+
+    # Save the model checkpoint
+    #trainer.save_checkpoint("models/delvae.ckpt")
 
 
 if __name__ == "__main__":

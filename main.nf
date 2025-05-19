@@ -10,8 +10,13 @@ include { read_wandb_key } from './modules/utils'
 include { assign_clusters } from './modules/dataset'
 include { viz_clusters } from './modules/dataset'
 include { make_deldataset } from './modules/dataset'
+include { assign_inference_clusters } from './modules/dataset'
+include { viz_inference_clusters } from './modules/dataset'
+include { make_inference_deldataset } from './modules/dataset'
 
 include { train_valid_dalvae } from './modules/model_runs'
+include { fit_delvae } from './modules/model_runs'
+include { inference_dalvae } from './modules/model_runs'
 
 
 workflow STEP_1_TRAIN_DATASET {
@@ -30,7 +35,7 @@ workflow STEP_1_TRAIN_DATASET {
         dataset_pt = make_deldataset( clustered_pq )
 
     emit:
-        dataset_pq
+        clustered_pq
         dataset_pt
 
 }
@@ -59,13 +64,55 @@ workflow STEP_1_CV {
 }
 
 
-/*workflow STEP_1_TEST_DATASET {
+workflow STEP_1_FULL_TRAINING {
+
+    take:
+        dataset_pt
+        wandb_key
 
     main:
-        // TMP: currently we are using a locally stored dataset
+        // run full training of DELVAE model
+        delvae = fit_delvae( dataset_pt, wandb_key )
+
+}
+
+
+workflow STEP_1_TEST_DATASET {
+
+    main:
+        // TMP: for now we are using locally stored data
         dataset_pq = Channel.fromPath("${step_1_test_pq}")
 
-}*/
+        // assign molecules to clusters based on molecular similarity
+        clustered_pq = assign_inference_clusters( dataset_pq )
+
+        // visualize the clusters assigned by assign_clusters()
+        viz_inference_clusters( clustered_pq )
+
+        // make Pytorch dataset
+        dataset_pt = make_inference_deldataset( clustered_pq )
+
+    emit:
+        dataset_pt
+
+}
+
+
+workflow STEP_1_INFERENCE {
+
+    take:
+        dataset_pt
+        delvae
+
+    main:
+
+        // run inference of DELVAE model
+        predictions = inference_dalvae( dataset_pt, delvae )
+
+        // publish the results
+        publish( predictions, "inference/step_1/DELVAE/inference_results.tsv" )
+
+}
 
 
 workflow STEP_1 {
@@ -74,9 +121,20 @@ workflow STEP_1 {
         wandb_key
 
     main:
+        // prepare the training dataset
         train_dataset = STEP_1_TRAIN_DATASET()
 
-        STEP_1_CV( train_dataset.dataset_pt, wandb_key )
+        // prepare the test dataset
+        test_dataset = STEP_1_TEST_DATASET()
+
+        // perform cross validation on the training dataset with available models
+        //STEP_1_CV( train_dataset.dataset_pt, wandb_key )
+
+        // perform full training on the training dataset with available models
+        STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
+
+        // perform inference on the test dataset with available models
+        //predictions = STEP_1_INFERENCE( test_dataset.dataset_pt )
 
 }
 

@@ -29,3 +29,70 @@ process train_valid_dalvae {
     """
 
 }
+
+
+/*
+fit DALVAE model
+*/
+process fit_delvae {
+
+    label 'lightning'
+
+    publishDir "${out_dir}",
+                pattern: 'models/*.ckpt',
+                mode: 'copy'
+
+    input:
+        path "input/dataset.pt"
+        val wandb_key
+
+    output:
+        path "models/delvae.ckpt"
+
+    script:
+    """
+    export TORCH_HOME=${torch_cache_dir}
+    
+    export PYTHONPATH="${projectDir}/src"
+
+    mkdir -p models
+
+    wandb login ${wandb_key}
+
+    fit_DELVAE.py \
+        input/dataset.pt \
+        models/delvae.ckpt
+    """
+
+}
+
+
+/*
+run inference with DALVAE model
+*/
+process inference_dalvae {
+
+    label 'lightning'
+
+    input:
+        path "input/dataset.pt"
+        path "input/model.ckpt"
+
+    output:
+        path "inference_results.tsv"
+
+    script:
+    """
+    export TORCH_HOME=${torch_cache_dir}
+    
+    export PYTHONPATH="${projectDir}/src"
+
+    wandb login ${wandb_key}
+
+    inference_DELVAE.py \
+        input/dataset.pt \
+        input/model.ckpt \
+        > inference_results.tsv
+    """
+
+}

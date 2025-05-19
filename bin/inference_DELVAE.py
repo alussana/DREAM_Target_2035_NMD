@@ -1,0 +1,41 @@
+#!/usr/bin/env python
+
+import pandas as pd
+import torch
+import pytorch_lightning as pl
+
+import sys
+
+from delvae.model import DELVAE
+from delvae.dataloader import create_inference_dataloader
+
+
+def main():
+    # parse command line arguments
+    dataset_pt = sys.argv[1]
+    model_ckpt = sys.argv[2]
+
+    # Load the custom Pytorch dataset (weights_only=False as the source is trusted)  
+    dataset = torch.load(dataset_pt, weights_only=False)
+    
+    # Create DataLoader
+    dataloader = create_inference_dataloader(dataset, batch_size=128)
+    
+    # Load the model
+    model = DELVAE.load_from_checkpoint(model_ckpt)
+
+    # Initialize the trainer
+    trainer = pl.Trainer(
+        accelerator='auto',
+    )
+
+    # Perform inference
+    predictions = trainer.predict(model, dataloaders=dataloader)
+
+    # Save the predictions
+    df = pd.DataFrame(predictions)
+    print(df.to_csv(sep="\t", index=False))
+
+
+if __name__ == "__main__":
+    main()

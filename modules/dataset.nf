@@ -7,7 +7,7 @@ nextflow.enable.dsl=2
 TODO: update to include the new clustering methods and new distance matrix
 estimation
 
-== OUTDATED DESCRIOPTION ==
+== OUTDATED DESCRIPTION ==
 
 assign molecular similarity clusters with the Butina algorithm ran on Tanimoto
 distances of the given molecular fingerprint type, and with the given cutoff
@@ -75,6 +75,77 @@ process assign_clusters {
 
 
 /*
+TODO: update to include the new clustering methods and new distance matrix
+estimation
+
+== OUTDATED DESCRIPTION ==
+
+assign molecular similarity clusters with the Butina algorithm ran on Tanimoto
+distances of the given molecular fingerprint type, and with the given cutoff
+
+the output is a parquet file with the same columns as the input, but with
+an additional column 'CLUSTER_ID' that contains the cluster id for each
+molecule
+
+.META: dataset/train_clustered.pq
+1     SMILES
+2     COMPOUND_ID
+3     LIBRARY_ID
+4     BB1_ID
+5     BB2_ID
+6     BB3_ID
+7     TARGET_ID
+8     TARGET_VALUE
+9     NTC_VALUE
+10    ENRICHMENT
+11    LABEL
+12    ECFP4
+13    ECFP6
+14    FCFP4
+15    FCFP6
+16    MACCS
+17    RDK
+18    AVALON
+19    ATOMPAIR
+20    TOPTOR
+21    MW
+22    ALOGP
+23    CLUSTER_ID
+*/
+process assign_inference_clusters {
+
+    memory '64 GB'
+    cpus "${params.num_workers}"
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/step_1/*.pq',
+                mode: 'copy'
+
+    input:
+        path 'input/parquet_file.pq'
+
+    output:
+        path 'dataset/step_1/test_clustered.pq'
+
+    script:
+    """
+    mkdir -p dataset/step_1/
+
+    export OMP_NUM_THREADS=${params.num_workers}
+
+    assign_inference_clusters.py \
+        input/parquet_file.pq \
+        ${params.mol_fp_for_distance} \
+        ${params.butina_cutoff} \
+        ${params.train_data_clustering_method} \
+        ${params.k_means_n_clusters} \
+        dataset/step_1/test_clustered.pq \
+    """
+
+}
+
+
+/*
 vizualize the clusters assigned by assign_clusters(), plotting maximum n points
 per cluster on reduced 2D spaces (PCA, t-SNE, UMAP) based on differqent
 molecular fingerprint types
@@ -101,6 +172,38 @@ process viz_clusters {
         input/parquet_file.pq \
         ${params.viz_cluster_max_n_points} \
         dataset/step_1/train_clustered_
+    """
+
+}
+
+
+/*
+vizualize the clusters assigned by assign_clusters(), plotting maximum n points
+per cluster on reduced 2D spaces (PCA, t-SNE, UMAP) based on differqent
+molecular fingerprint types
+*/
+process viz_inference_clusters {
+
+    memory '64 GB'
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/step_1/*.pdf',
+                mode: 'copy'
+
+    input:
+        path 'input/parquet_file.pq'
+
+    output:
+        path 'dataset/step_1/test_clustered_*.pdf'
+
+    script:
+    """
+    mkdir -p dataset/step_1/
+
+    viz_inference_clusters.py \
+        input/parquet_file.pq \
+        ${params.viz_cluster_max_n_points} \
+        dataset/step_1/test_clustered_
     """
 
 }
@@ -150,6 +253,55 @@ process make_deldataset {
     make_dataset.py \
         input/parquet_file.pq \
         dataset/step_1/DELDataset_train.pt
+    """
+
+}
+
+
+/*
+make a PyTorch Dataset from the clustered parquet file, containing the
+following attributes:
+
+LABEL
+ECFP4
+ECFP6
+FCFP4
+FCFP6
+MACCS
+RDK
+AVALON
+ATOMPAIR
+TOPTOR
+MW
+ALOGP
+CLUSTER_ID
+
+the Dataset is supposed to be used to create a PyTorch DataLoader for
+inference
+*/
+process make_inference_deldataset {
+
+    memory '64 GB'
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/step_1/*.pt',
+                mode: 'copy'
+
+    input:
+        path 'input/parquet_file.pq'
+
+    output:
+        path 'dataset/step_1/DELDataset_test.pt'
+
+    script:
+    """
+    mkdir -p dataset/step_1
+
+    export PYTHONPATH="${projectDir}/src"
+
+    make_inference_dataset.py \
+        input/parquet_file.pq \
+        dataset/step_1/DELDataset_test.pt
     """
 
 }
