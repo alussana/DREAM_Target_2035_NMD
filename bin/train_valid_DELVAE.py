@@ -28,7 +28,7 @@ def main():
     # Initialize the model
     model = DELVAE(
         classifier_dims=[512, 256],
-        learning_rate=1e-4
+        learning_rate=1e-5
     )  
 
     # Initialize the trainer
