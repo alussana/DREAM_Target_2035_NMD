@@ -49,7 +49,7 @@ workflow STEP_1_CV {
 
     main:
         // list of cross validation folds: 1 to k
-        partitions = Channel.from(0..params.k_fold)
+        partitions = Channel.from(0..params.k_fold-1)
 
         // combine the Pytorch Dataset with the fold id
         cv_input_ch = partitions.combine(dataset_pt)
@@ -128,7 +128,7 @@ workflow STEP_1 {
         test_dataset = STEP_1_TEST_DATASET()
 
         // perform cross validation on the training dataset with available models
-        //STEP_1_CV( train_dataset.dataset_pt, wandb_key )
+        STEP_1_CV( train_dataset.dataset_pt, wandb_key )
 
         // perform full training on the training dataset with available models
         STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )

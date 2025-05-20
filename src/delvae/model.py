@@ -134,8 +134,13 @@ class DELVAE(pl.LightningModule):
         # You may want to use weighting factors to balance these
         beta = 0.1  # Beta factor for KL divergence (adjust as needed)
         total_loss = bce_loss + (recon_loss + beta * kl_loss) / len(y)
-        
+
+        # Calculate metrics 
+        preds = (y_hat > 0.5).float()
+        acc = (preds == y.float().view(-1, 1)).float().mean()
+
         self.log('train_loss', total_loss)
+        self.log('train_acc', acc)
         self.log('train_bce', bce_loss)
         self.log('train_recon', recon_loss / len(y))
         self.log('train_kl', kl_loss / len(y))
@@ -174,6 +179,9 @@ class DELVAE(pl.LightningModule):
         
         self.log('test_loss', bce_loss)
         self.log('test_acc', acc)
+        self.log('test_bce', bce_loss)
+        self.log('test_recon', recon_loss / len(y))
+        self.log('test_kl', kl_loss / len(y))
         
         return bce_loss
     
