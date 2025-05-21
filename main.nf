@@ -18,6 +18,7 @@ include { train_valid_dalvae } from './modules/model_runs'
 include { fit_delvae } from './modules/model_runs'
 include { inference_dalvae } from './modules/model_runs'
 
+include { train_wellnitz_2024 } from './modules/dataset'
 include { predict_wellnitz_2024 } from './modules/dataset'
 include { validate_wellnitz_2024 } from './modules/dataset'
 
@@ -115,6 +116,17 @@ workflow STEP_1_INFERENCE {
         // publish the results
         publish( predictions, "inference/step_1/DELVAE/inference_results.tsv" )
 
+}
+
+workflow STEP_1_WELLNITZ_TRAIN_DATASET {
+
+    main:
+        train_dataset = STEP_1_TRAIN_DATASET()
+
+        wellnitz_model = train_wellnitz_2024(train_dataset.clustered_pq)
+
+    emit:
+        wellnitz_model
 }
 
 workflow STEP_1_PREDICT_WELLNITZ_TRAIN_DATASET {

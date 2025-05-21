@@ -276,9 +276,9 @@ class Model:
             for i, (train_idx, test_idx) in tqdm(enumerate(s.split(train_data[self._fp_func[0]], y, clusters)), desc="Doing Folds"):
                 y_train = y[train_idx]
                 models = []
-                for _, x_train in train_data.items():
+                for _, x_data in train_data.items():
                     clf = LGBMClassifier(n_estimators=150, n_jobs=-1)
-                    clf.fit(x_train, y_train)
+                    clf.fit(x_data[train_idx], y_train)
                     models.append(deepcopy(clf))
                 mates.append(models)
             self._models = deepcopy(mates)
@@ -499,17 +499,26 @@ class Model:
         return pd.DataFrame(overall_res_ensemble)
 
 
-def train(data_path, out_pkl, clusters = None):
+def train(data_path, out_pkl):
     """
     This function shows an example of how the original code can be used to train
     a GBT-Big model.
 
     Arguments:
-    - data_path: path to parquet file with training data (mandatory columns: LABEL, FCFP6, ATOMPAIR)
+    - data_path: path to parquet file with training data (mandatory columns:
+        LABEL, FCFP6, ATOMPAIR; optional column: CLUSTER_ID)
     - out_pkl: path to output trained model pickle file
-    - clusters: either ndarray or path to pickle file containing ndarray with cluster labels, one for each row of input data
+
+    Details:
+    If CLUSTER_ID is present, in theory the "mates" of the ensemble should be
+    stratified by cluster, but in practice the original code doesn't do that.
+    So, as of now, CLUSTER_ID has NO effect.
     """
-    df = pl.read_parquet(data_path, columns=["LABEL", "FCFP6", "ATOMPAIR"])
+    columns = ["LABEL", "FCFP6", "ATOMPAIR"]
+    schema = pl.read_parquet_schema(data_path)
+    if "CLUSTER_ID" in schema:
+        columns.append("CLUSTER_ID")
+    df = pl.read_parquet(data_path, columns=columns)
     # Convert to a 2d array
     fcfp6 = np.stack(df["FCFP6"])
     bfcfp6 = (fcfp6 > 0).astype(np.int32)
@@ -520,6 +529,10 @@ def train(data_path, out_pkl, clusters = None):
         "Atom Pair FP": atompair,
     }
     binary_labels = df["LABEL"].to_numpy()
+    if "CLUSTER_ID" in schema:
+        clusters = df["CLUSTER_ID"].to_numpy()
+    else:
+        clusters = None
 
     m = Model()
     m.fit(
@@ -530,10 +543,10 @@ def train(data_path, out_pkl, clusters = None):
     )
 
     with open(out_pkl, "wb") as f:
-        pickle.dump(m)
+        pickle.dump(m, f)
 
 
-def predict(model_path, data_path, out_pq):
+def predict(model_path, data_path, out_pkl):
     """
     Uses the GTB-Big pre-trained model to predict binding probabilities in a
     FP data set. Creates a new parquet file identical to the input data, except that
@@ -562,11 +575,8 @@ def predict(model_path, data_path, out_pq):
     ]
 
     train_pred = model.screen_fingerprints(fps)[0]
-    data = data.with_columns(pl.Series("WELLNITZ_2024_PRED", train_pred))
-    data.write_parquet(
-        out_pq,
-        compression="snappy",
-    )
+    with open(out_pkl, "wb") as f:
+        pickle.dump(train_pred, f)
 
 
 def validate(data_path, out_png, pred_column = "WELLNITZ_2024_PRED"):
@@ -602,15 +612,14 @@ def main():
     
     # Subparser for the "train" command
     train_parser = subparsers.add_parser('train', help='Train a model')
-    train_parser.add_argument('--data', type=str, required=True, help='Path to the data file')
+    train_parser.add_argument('--data', type=str, required=True, help='Path to the data file (parquet with columns FCFP6, ATOMPAIR, LABEL, and (optionally) CLUSTER_ID)')
     train_parser.add_argument('--out_pkl', type=str, required=True, help='Path to the output file containing the pickled trained model')
-    train_parser.add_argument('--clusters', type=str, required=False, help='Path to a pickle file containing an ndarray with cluster labels, one for each row of input data')
     
     # Subparser for the "predict" command
     predict_parser = subparsers.add_parser('predict', help='Make predictions with a trained model')
     predict_parser.add_argument('--model', type=str, required=True, help='Path to the model file')
-    predict_parser.add_argument('--data', type=str, required=True, help='Path to the data file')
-    predict_parser.add_argument('--out_pq', type=str, required=True, help='Path to the output file (same as data file, but with one extra column, WELLNITZ_2024_PRED)')
+    predict_parser.add_argument('--data', type=str, required=True, help='Path to the data file (parquet with columns FCFP6 and ATOMPAIR)')
+    predict_parser.add_argument('--out_pkl', type=str, required=True, help='Path to the output file (pickle with a np.array with the predicted scores for the given data)')
     
     # Subparser for the "validate" command
     validate_parser = subparsers.add_parser('validate', help='Validate a prediction')
@@ -625,13 +634,12 @@ def main():
         print("Training the model...")
         data_path = args.data
         out_pkl = args.out_pkl
-        clusters = args.clusters
         print(f"Training the GBT-Big model on data from {data_path}")
-        train(data_path, out_pkl, clusters=clusters)
+        train(data_path, out_pkl)
     elif args.command == 'predict':
         model_path = args.model
         data_path = args.data
-        out_pq = args.out_pq
+        out_pkl = args.out_pkl
         print(f"Predicting with model from {model_path} on data from {data_path}")
         predict(model_path, data_path, out_pq)
     elif args.command == 'validate':

@@ -248,7 +248,7 @@ process make_deldataset {
     """
     mkdir -p dataset/step_1
 
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:${PYTHONPATH}"
 
     make_dataset.py \
         input/parquet_file.pq \
@@ -297,13 +297,42 @@ process make_inference_deldataset {
     """
     mkdir -p dataset/step_1
 
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:${PYTHONPATH}"
 
     make_inference_dataset.py \
         input/parquet_file.pq \
         dataset/step_1/DELDataset_test.pt
     """
 
+}
+
+/*
+Train the model described in Wellnitz et al. 2024 using the code they provided.
+The process expects a pq file with columns FCFP6, ATOMPAIR, LABEL, and CLUSTER_ID.
+*/
+process train_wellnitz_2024 {
+    memory '64 GB'
+    cpus 8
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/*.pq',
+                mode: 'copy'
+
+    input:
+        path 'input/parquet_file.pq'
+
+    output:
+        path 'dataset/gbt_big.pkl'
+
+    script:
+    """
+    mkdir -p dataset
+
+    wellnitz_2024.py \
+        train \
+        --data input/parquet_file.pq \
+        --out_pkl dataset/gbt_big.pkl
+    """
 }
 
 /*
@@ -338,7 +367,7 @@ process predict_wellnitz_2024 {
         predict \
         --model input/gbt_big.pkl \
         --data input/parquet_file.pq \
-        --out_pq dataset/train_with_wellnitz_pred.pq
+        --out_pkl dataset/wellnitz_pred.pkl
     """
 }
 
