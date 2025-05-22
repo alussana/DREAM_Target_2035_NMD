@@ -16,6 +16,8 @@ def main():
     dataset_pt = sys.argv[1]
     model_ckpt = sys.argv[2]
 
+    torch.set_float32_matmul_precision('medium')
+
     # initialise the wandb logger and name your wandb project
     wandb_logger = WandbLogger(project='nonsense-mediated-decay', name=f'DELVAE')
 
@@ -23,7 +25,7 @@ def main():
     dataset = torch.load(dataset_pt, weights_only=False)
     
     # Create DataLoaders with validation cluster = val_cluster
-    dataloader = create_train_dataloader(dataset, batch_size=128)
+    dataloader = create_train_dataloader(dataset, batch_size=128, pin_memory=False)
     
     # Initialize the model
     model = DELVAE(

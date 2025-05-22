@@ -10,10 +10,27 @@ from delvae.model import DELVAE
 from delvae.dataloader import create_inference_dataloader
 
 
+def flatten_predictions(predictions):
+    """
+    Flatten the predictions from the model.
+    Args:
+        predictions (list): List of predictions from the model.
+    Returns:
+        list: Flattened predictions.
+    """
+    flattened = []
+    for batch in predictions:
+        for item in batch:
+            flattened.append(float(item))
+    return flattened
+
+
 def main():
     # parse command line arguments
     dataset_pt = sys.argv[1]
     model_ckpt = sys.argv[2]
+
+    torch.set_float32_matmul_precision('medium')
 
     # Load the custom Pytorch dataset (weights_only=False as the source is trusted)  
     dataset = torch.load(dataset_pt, weights_only=False)
@@ -33,7 +50,7 @@ def main():
     predictions = trainer.predict(model, dataloaders=dataloader)
 
     # Save the predictions
-    df = pd.DataFrame(predictions)
+    df = pd.DataFrame(flatten_predictions(predictions))
     print(df.to_csv(sep="\t", index=False))
 
 

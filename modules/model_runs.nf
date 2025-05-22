@@ -62,6 +62,10 @@ process fit_delvae {
     fit_DELVAE.py \
         input/dataset.pt \
         models/delvae.ckpt
+
+    # TMP: this is a hack to save the model in the correct location
+    #      see main.nf for details
+    rsync models/delvae.ckpt ${params.model_ckpt_delvae}
     """
 
 }
@@ -86,8 +90,6 @@ process inference_dalvae {
     export TORCH_HOME=${torch_cache_dir}
     
     export PYTHONPATH="${projectDir}/src"
-
-    wandb login ${wandb_key}
 
     inference_DELVAE.py \
         input/dataset.pt \

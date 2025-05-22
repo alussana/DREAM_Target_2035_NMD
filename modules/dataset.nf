@@ -98,7 +98,6 @@ molecule
 8     TARGET_VALUE
 9     NTC_VALUE
 10    ENRICHMENT
-11    LABEL
 12    ECFP4
 13    ECFP6
 14    FCFP4
@@ -248,7 +247,7 @@ process make_deldataset {
     """
     mkdir -p dataset/step_1
 
-    export PYTHONPATH="${projectDir}/src:${PYTHONPATH}"
+    export PYTHONPATH="${projectDir}/src"
 
     make_dataset.py \
         input/parquet_file.pq \
@@ -297,7 +296,7 @@ process make_inference_deldataset {
     """
     mkdir -p dataset/step_1
 
-    export PYTHONPATH="${projectDir}/src:${PYTHONPATH}"
+    export PYTHONPATH="${projectDir}/src"
 
     make_inference_dataset.py \
         input/parquet_file.pq \

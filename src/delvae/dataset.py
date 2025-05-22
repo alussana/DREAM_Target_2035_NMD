@@ -5,7 +5,7 @@ from torch.utils.data import Dataset
 
 class DELDataset(Dataset):
     def __init__(
-        self, ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON, CLUSTER_ID, y
+        self, ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON, ATOMPAIR, MW, ALOGP, CLUSTER_ID, y
     ):
         """
         Initialize the dataset with input tensors and target tensor.
@@ -18,6 +18,9 @@ class DELDataset(Dataset):
             MACCS (torch.Tensor): The MACCS input tensor.
             RDK (torch.Tensor): The RDK input tensor.
             AVALON (torch.Tensor): The AVALON input tensor.
+            ATOMPAIR(torch.Tensor): The ATOMPAIR input tensor.
+            MW (torch.Tensor): The MW input tensor.
+            ALOGP (torch.Tensor): The ALOGP input tensor.
             CLUSTER_ID (torch.Tensor): The cluster ID tensor.
             y (torch.Tensor): The target output tensor.
         """
@@ -30,6 +33,9 @@ class DELDataset(Dataset):
             == len(MACCS)
             == len(RDK)
             == len(AVALON)
+            == len(ATOMPAIR)
+            == len(MW)
+            == len(ALOGP)
             == len(CLUSTER_ID)
             == len(y)
         ), "All tensors must have the same number of examples."
@@ -41,6 +47,9 @@ class DELDataset(Dataset):
         self.MACCS = MACCS
         self.RDK = RDK
         self.AVALON = AVALON
+        self.ATOMPAIR = ATOMPAIR
+        self.MW = MW
+        self.ALOGP = ALOGP
         self.CLUSTER_ID = CLUSTER_ID
         self.y = y
 
@@ -59,6 +68,9 @@ class DELDataset(Dataset):
             self.MACCS[idx],
             self.RDK[idx],
             self.AVALON[idx],
+            self.ATOMPAIR[idx],
+            self.MW[idx],
+            self.ALOGP[idx],
             self.CLUSTER_ID[idx],
             self.y[idx],
         )
@@ -66,11 +78,12 @@ class DELDataset(Dataset):
 
 class DELInferenceDataset(Dataset):
     def __init__(
-        self, ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON, CLUSTER_ID
+        self, RandomID, ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON, ATOMPAIR, MW, ALOGP, CLUSTER_ID
     ):
         """
         Initialize the dataset with input tensors and target tensor.
         Args:
+            RandomID (list): The RandomID input list.
             ECFP4 (torch.Tensor): The ECFP4 input tensor.
             ECFP6 (torch.Tensor): The ECFP6 input tensor.
             FCFP4 (torch.Tensor): The FCFP4 input tensor.
@@ -79,10 +92,14 @@ class DELInferenceDataset(Dataset):
             MACCS (torch.Tensor): The MACCS input tensor.
             RDK (torch.Tensor): The RDK input tensor.
             AVALON (torch.Tensor): The AVALON input tensor.
+            ATOMPAIR(torch.Tensor): The ATOMPAIR input tensor.
+            MW (torch.Tensor): The MW input tensor.
+            ALOGP (torch.Tensor): The ALOGP input tensor.
             CLUSTER_ID (torch.Tensor): The cluster ID tensor.
         """
         assert (
-            len(ECFP4)
+            len(RandomID)
+            == len(ECFP4)
             == len(ECFP6)
             == len(FCFP4)
             == len(FCFP6)
@@ -90,8 +107,12 @@ class DELInferenceDataset(Dataset):
             == len(MACCS)
             == len(RDK)
             == len(AVALON)
+            == len(ATOMPAIR)
+            == len(MW)
+            == len(ALOGP)
             == len(CLUSTER_ID)
         ), "All tensors must have the same number of examples."
+        self.RandomID = RandomID
         self.ECFP4 = ECFP4
         self.ECFP6 = ECFP6
         self.FCFP4 = FCFP4
@@ -100,15 +121,19 @@ class DELInferenceDataset(Dataset):
         self.MACCS = MACCS
         self.RDK = RDK
         self.AVALON = AVALON
+        self.ATOMPAIR = ATOMPAIR
+        self.MW = MW
+        self.ALOGP = ALOGP
         self.CLUSTER_ID = CLUSTER_ID
 
     def __len__(self):
         # Returns the number of examples in the dataset
-        return len(self.y)
+        return len(self.ECFP4)
 
     def __getitem__(self, idx):
         # Returns a single example as a tuple (ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON, CLUSTER_ID, y)
         return (
+            self.RandomID[idx]
             self.ECFP4[idx],
             self.ECFP6[idx],
             self.FCFP4[idx],
@@ -118,4 +143,7 @@ class DELInferenceDataset(Dataset):
             self.RDK[idx],
             self.AVALON[idx],
             self.CLUSTER_ID[idx],
+            self.ATOMPAIR[idx],
+            self.MW[idx],
+            self.ALOGP[idx],
         )

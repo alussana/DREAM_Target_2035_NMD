@@ -13,14 +13,13 @@ include { make_deldataset } from './modules/dataset'
 include { assign_inference_clusters } from './modules/dataset'
 include { viz_inference_clusters } from './modules/dataset'
 include { make_inference_deldataset } from './modules/dataset'
+include { train_wellnitz_2024 } from './modules/dataset'
+include { predict_wellnitz_2024 } from './modules/dataset'
+include { validate_wellnitz_2024 } from './modules/dataset'
 
 include { train_valid_dalvae } from './modules/model_runs'
 include { fit_delvae } from './modules/model_runs'
 include { inference_dalvae } from './modules/model_runs'
-
-include { train_wellnitz_2024 } from './modules/dataset'
-include { predict_wellnitz_2024 } from './modules/dataset'
-include { validate_wellnitz_2024 } from './modules/dataset'
 
 
 workflow STEP_1_TRAIN_DATASET {
@@ -118,6 +117,25 @@ workflow STEP_1_INFERENCE {
 
 }
 
+
+workflow STEP_1_PREDICT {
+
+    // TMP: because of weird Nextflow issues we run inference in a separate,
+    //      intependent workflow; see STEP_1_INFERENCE() for the better way
+
+    main:
+        // prepare the test dataset
+        dataset_pt = STEP_1_TEST_DATASET()
+
+        // run inference of DELVAE model
+        //predictions = inference_dalvae( dataset_pt, "${out_dir}${params.model_ckpt_suffix_delvae}" )
+
+        // publish the results
+        //publish( predictions, "inference/step_1/DELVAE/inference_results.tsv" )
+
+}
+
+
 workflow STEP_1_WELLNITZ_TRAIN_DATASET {
 
     main:
@@ -128,6 +146,7 @@ workflow STEP_1_WELLNITZ_TRAIN_DATASET {
     emit:
         wellnitz_model
 }
+
 
 workflow STEP_1_PREDICT_WELLNITZ_TRAIN_DATASET {
 
@@ -144,6 +163,7 @@ workflow STEP_1_PREDICT_WELLNITZ_TRAIN_DATASET {
 
 }
 
+
 workflow STEP_1_PREDICT_WELLNITZ_TEST_DATASET {
 
     main:
@@ -158,6 +178,7 @@ workflow STEP_1_PREDICT_WELLNITZ_TEST_DATASET {
 
 }
 
+
 workflow STEP_1 {
 
     take:
@@ -167,16 +188,17 @@ workflow STEP_1 {
         // prepare the training dataset
         train_dataset = STEP_1_TRAIN_DATASET()
 
-        // prepare the test dataset
-        test_dataset = STEP_1_TEST_DATASET()
-
         // perform cross validation on the training dataset with available models
-        STEP_1_CV( train_dataset.dataset_pt, wandb_key )
+        //STEP_1_CV( train_dataset.dataset_pt, wandb_key )
 
         // perform full training on the training dataset with available models
-        STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
+        //STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
 
         // perform inference on the test dataset with available models
+        // TMP: because of weird Nextflow issues we run inference as a separate
+        //      intependent workflow; see STEP_1_PREDICT()
+        // prepare the test dataset
+        test_dataset = STEP_1_TEST_DATASET()
         //predictions = STEP_1_INFERENCE( test_dataset.dataset_pt )
 
 }
@@ -198,6 +220,11 @@ workflow {
     wandb_key = read_wandb_key()
 
     STEP_1( wandb_key )
+
+    // TMP: because of weird Nextflow issues we run inference separately with
+    //      the already fitted models. When you uncomment the line below, you 
+    //      need to comment the line above (STEP_1). Yes. I know. Shut up.
+    //STEP_1_PREDICT()
 
     PUBLISH_CONFIG()
 

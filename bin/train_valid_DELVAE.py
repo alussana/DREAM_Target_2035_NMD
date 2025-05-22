@@ -16,6 +16,8 @@ def main():
     dataset_pt = sys.argv[1]
     val_cluster = int(sys.argv[2])
 
+    torch.set_float32_matmul_precision('medium')
+
     # initialise the wandb logger and name your wandb project
     wandb_logger = WandbLogger(project='nonsense-mediated-decay', name=f'DELVAE_cv_{val_cluster}')
 
