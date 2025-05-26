@@ -18,8 +18,11 @@ include { predict_wellnitz_2024 } from './modules/dataset'
 include { validate_wellnitz_2024 } from './modules/dataset'
 
 include { train_valid_delvae } from './modules/model_runs'
+include { train_valid_delvaefp } from './modules/model_runs'
 include { fit_delvae } from './modules/model_runs'
+include { fit_delvaefp } from './modules/model_runs'
 include { inference_delvae } from './modules/model_runs'
+include { inference_delvaefp } from './modules/model_runs'
 
 
 workflow STEP_1_TRAIN_DATASET {
@@ -60,9 +63,8 @@ workflow STEP_1_CV {
         // run cross validation of DELVAE model
         train_valid_delvae( cv_input_ch, wandb_key )
 
-        // run cross validation of DELVA model
-        //train_valid_cv_delva( cv_input_ch, wandb_key )
-
+        // run cross validation of DELVAEFP model
+        train_valid_delvaefp( cv_input_ch, wandb_key )
 
 }
 
@@ -77,8 +79,12 @@ workflow STEP_1_FULL_TRAINING {
         // run full training of DELVAE model
         delvae = fit_delvae( dataset_pt, wandb_key )
 
+        // run full training of DELVAEFP model
+        delvaefp = fit_delvaefp( dataset_pt, wandb_key )
+
     emit:
         delvae
+        delvaefp
 
 }
 
@@ -109,22 +115,27 @@ workflow STEP_1_INFERENCE {
     take:
         dataset_pt
         delvae
+        delvaefp
 
     main:
 
         // run inference of DELVAE model
         predictions_delvae = inference_delvae( dataset_pt, delvae )
 
+        // run inference of DELVAEFP model
+        predictions_delvaefp = inference_delvaefp( dataset_pt, delvaefp )
+
         // publish the results
         publish( predictions_delvae, "inference/step_1/DELVAE/inference_results.tsv" )
 
     emit:
         predictions_delvae
+        predictions_delvaefp
 
 }
 
 
-workflow STEP_1_PREDICT {
+/*workflow STEP_1_PREDICT {
 
     // TMP: because of weird Nextflow issues we run inference in a separate,
     //      intependent workflow; see STEP_1_INFERENCE() for the better way
@@ -139,7 +150,7 @@ workflow STEP_1_PREDICT {
         // publish the results
         //publish( predictions_delvae, "inference/step_1/DELVAE/inference_results.tsv" )
 
-}
+}*/
 
 
 workflow STEP_1_WELLNITZ_TRAIN_DATASET {
@@ -208,7 +219,8 @@ workflow STEP_1 {
         
         // perform inference on the test dataset with available models
         predictions = STEP_1_INFERENCE( test_dataset.dataset_pt,
-                                        models.delvae )
+                                        models.delvae,
+                                        models.delvaefp )
 
 }
 

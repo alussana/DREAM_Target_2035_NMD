@@ -8,25 +8,25 @@ import wandb
 import sys
 
 from delvae.model import DELVAE
-from delvae.dataloader import create_dataloaders
+from delvae.dataloader import create_train_dataloader
 
 
 def main():
     # parse command line arguments
     dataset_pt = sys.argv[1]
-    val_cluster = int(sys.argv[2])
+    model_ckpt = sys.argv[2]
     max_epochs = int(sys.argv[3])
 
     torch.set_float32_matmul_precision('medium')
 
     # initialise the wandb logger and name your wandb project
-    wandb_logger = WandbLogger(project='nonsense-mediated-decay', name=f'DELVAE_cv_{val_cluster}')
+    wandb_logger = WandbLogger(project='nonsense-mediated-decay', name=f'delvae')
 
     # Load the custom Pytorch dataset (weights_only=False as the source is trusted)  
     dataset = torch.load(dataset_pt, weights_only=False)
     
     # Create DataLoaders with validation cluster = val_cluster
-    train_loader, val_loader = create_dataloaders(dataset, val_cluster=val_cluster, batch_size=128)
+    dataloader = create_train_dataloader(dataset, batch_size=128, pin_memory=False)
     
     # Initialize the model
     model = DELVAE(
@@ -42,7 +42,7 @@ def main():
     )
 
     # Train the model
-    trainer.fit(model, train_loader, val_loader)
+    trainer.fit(model, dataloader)
 
     wandb.finish()
 
@@ -50,7 +50,7 @@ def main():
     #torch.save(model.state_dict(), 'delvae_model.pth')
 
     # Save the model checkpoint
-    #trainer.save_checkpoint("models/delvae.ckpt")
+    trainer.save_checkpoint(model_ckpt)
 
 
 if __name__ == "__main__":
