@@ -4,7 +4,7 @@
 Most of this code code comes from https://github.com/jimmyjbling/SGC-DEL-ML-WDR91.
 Modifications:
 - Added the `screen_fingerprints` method to the Model class
-- Added the prdedict, train, validate, and main functions (WIP)
+- Added the prdedict, train, validate, cv, and main functions (WIP)
 
 For convenience, this script only works with the GBT-Big model, which uses three
 predictors: FCFP6, binary FCFP6, and ATOMPAIR. Thus, the parquet files
@@ -19,7 +19,7 @@ from copy import deepcopy
 from functools import partial
 from time import time
 import sys
-from typing import Dict, Union, Optional
+from typing import Dict, Union, Optional, List, Callable
 import pickle
 
 import numpy as np
@@ -40,6 +40,8 @@ from sklearn.metrics import precision_score, recall_score, roc_auc_score, balanc
 from sklearn.model_selection import StratifiedGroupKFold, StratifiedShuffleSplit
 from tqdm import tqdm
 import matplotlib.pyplot as plt
+import wandb
+from wandb.integration.lightgbm import wandb_callback, log_summary
 
 
 # Some quick helper func to make things easier
@@ -232,7 +234,7 @@ class Model:
             train_data: Dict[str, Union[npt.NDArray, str]],
             binary_labels: Union[npt.NDArray, str],
             clusters: Optional[Union[npt.NDArray, str]] = None,
-            ensemble: int = 1
+            ensemble: int = 1,
     ):
         """
         Fit the model
@@ -546,6 +548,89 @@ def train(data_path, out_pkl):
         pickle.dump(m, f)
 
 
+def train_valid(data_path, val_cluster):
+    """
+    Runs training and validation for the GBT-Big model. The model is tested on
+    the specified val_cluster and trained on the others. Results are sent
+    to wandb.
+
+    Arguments:
+    - data_path: path to parquet file with training data (mandatory columns:
+        LABEL, FCFP6, ATOMPAIR, CLUSTER_ID)
+    - val_cluster: cluster ID to be held out for validation
+
+    """
+    val_cluster = int(val_cluster)
+    columns = ["LABEL", "FCFP6", "ATOMPAIR", "CLUSTER_ID"]
+    df = pl.read_parquet(data_path, columns=columns)
+    df_train = df.filter(pl.col("CLUSTER_ID") != val_cluster)
+    df_test = df.filter(pl.col("CLUSTER_ID") == val_cluster)
+
+    # Convert to a 2d array
+    fcfp6 = np.stack(df_train["FCFP6"])
+    bfcfp6 = (fcfp6 > 0).astype(np.int32)
+    atompair = np.stack(df_train["ATOMPAIR"])
+    train_data = {
+        "2048-bFCFP6": bfcfp6,
+        "2048-FCFP6": fcfp6,
+        "Atom Pair FP": atompair,
+    }
+    binary_labels_train = df_train["LABEL"].to_numpy()
+
+    m = Model()
+    m.fit(
+        train_data = train_data,
+        binary_labels = binary_labels_train,
+        clusters = clusters,
+        ensemble = 5,
+    )
+
+    fcfp6 = np.stack(df_test["FCFP6"])
+    bfcfp6 = (fcfp6 > 0).astype(np.int32)
+    atompair = np.stack(df_test["ATOMPAIR"])
+    test_data = [
+        bfcfp6,
+        fcfp6,
+        atompair,
+    ]
+    y_test = df_test["LABEL"].to_numpy()
+
+    preds = m.screen_fingerprints(test_data)[0]
+    discrete_preds = (preds > 0.3).astype(int)
+
+    # manual wandb
+    wandb_run = wandb.init(entity = 'nonsense-mediated-decay', project='nonsense-mediated-decay', name = f"Wellnitz_cv_{val_cluster}")
+
+    log_dict = {
+        "ppv": precision_score(y_test, discrete_preds),
+        "recall": recall_score(y_test, discrete_preds),
+        "auc_roc": roc_auc_score(y_test, preds),
+        "ba": balanced_accuracy_score(y_test, discrete_preds),
+        "auc_pr": average_precision_score(y_test, preds),
+        "p_ppv": plate_ppv(y_test, preds, top_n=128),
+        # "dp_ppv": diverse_plate_ppv(y_test, preds, clusters=clusters[test_idx].tolist()),
+    }
+    log_dict["val_confusion_matrix"] = wandb.plot.confusion_matrix(
+        y_true=y_test,
+        preds=discrete_preds,
+        class_names=["Negative", "Positive"]
+    )
+    log_dict["val_roc_curve"] = wandb.plot.roc_curve(
+        y_test,
+        np.vstack((1-preds, preds)).T, # Use the (N, 2) or (N,) array of probabilities
+        labels=["Negative", "Positive"]
+    )
+    log_dict["val_pr_curve"] = wandb.plot.pr_curve(
+        y_test,
+        np.vstack((1-preds, preds)).T, # Use the (N, 2) or (N,) array of probabilities
+        labels=["Negative", "Positive"]
+    )
+
+    wandb_run.log(log_dict)
+
+    wandb_run.finish()
+
+
 def predict(model_path, data_path, out_pkl):
     """
     Uses the GTB-Big pre-trained model to predict binding probabilities in a
@@ -615,6 +700,11 @@ def main():
     train_parser.add_argument('--data', type=str, required=True, help='Path to the data file (parquet with columns FCFP6, ATOMPAIR, LABEL, and (optionally) CLUSTER_ID)')
     train_parser.add_argument('--out_pkl', type=str, required=True, help='Path to the output file containing the pickled trained model')
     
+    # Subparser for the "train_valid" command
+    train_parser = subparsers.add_parser('train_valid', help='Train on (k-1) clusters and validate on kth cluster')
+    train_parser.add_argument('--data', type=str, required=True, help='Path to the data file (parquet with columns FCFP6, ATOMPAIR, LABEL, and CLUSTER_ID)')
+    train_parser.add_argument('--val_cluster', type=int, required=True, help='Cluster id used for validation')
+    
     # Subparser for the "predict" command
     predict_parser = subparsers.add_parser('predict', help='Make predictions with a trained model')
     predict_parser.add_argument('--model', type=str, required=True, help='Path to the model file')
@@ -636,6 +726,12 @@ def main():
         out_pkl = args.out_pkl
         print(f"Training the GBT-Big model on data from {data_path}")
         train(data_path, out_pkl)
+    elif args.command == 'train_valid':
+        print("Training and validating the model...")
+        data_path = args.data
+        val_cluster = args.val_cluster
+        train_valid(data_path, val_cluster)
+        # Add your validation logic here
     elif args.command == 'predict':
         model_path = args.model
         data_path = args.data

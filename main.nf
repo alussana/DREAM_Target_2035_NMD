@@ -14,6 +14,7 @@ include { assign_inference_clusters } from './modules/dataset'
 include { viz_inference_clusters } from './modules/dataset'
 include { make_inference_deldataset } from './modules/dataset'
 include { train_wellnitz_2024 } from './modules/dataset'
+include { train_valid_wellnitz_2024 } from './modules/dataset'
 include { predict_wellnitz_2024 } from './modules/dataset'
 include { validate_wellnitz_2024 } from './modules/dataset'
 
@@ -178,6 +179,24 @@ workflow STEP_1_WELLNITZ_TRAIN_DATASET {
 
     emit:
         wellnitz_model
+}
+
+
+workflow STEP_1_WELLNITZ_CV {
+
+    main:
+        wandb_key = read_wandb_key()
+
+        train_dataset = STEP_1_TRAIN_DATASET()
+
+        // list of cross validation folds: 1 to k
+        partitions = Channel.from(0..params.k_fold-1)
+
+        // combine the Pytorch Dataset with the fold id
+        cv_input_ch = partitions.combine(train_dataset.clustered_pq)
+
+        // run cross validation of DELVAE model
+        train_valid_wellnitz_2024( cv_input_ch, wandb_key )
 }
 
 
