@@ -42,6 +42,7 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 import wandb
 from wandb.integration.lightgbm import wandb_callback, log_summary
+import torch
 
 
 # Some quick helper func to make things easier
@@ -555,45 +556,45 @@ def train_valid(data_path, val_cluster):
     to wandb.
 
     Arguments:
-    - data_path: path to parquet file with training data (mandatory columns:
+    - data_path: path to pytorch dataset with training data (mandatory fields:
         LABEL, FCFP6, ATOMPAIR, CLUSTER_ID)
     - val_cluster: cluster ID to be held out for validation
 
     """
+    # Get indices for training and validation based on CLUSTER_ID
     val_cluster = int(val_cluster)
-    columns = ["LABEL", "FCFP6", "ATOMPAIR", "CLUSTER_ID"]
-    df = pl.read_parquet(data_path, columns=columns)
-    df_train = df.filter(pl.col("CLUSTER_ID") != val_cluster)
-    df_test = df.filter(pl.col("CLUSTER_ID") == val_cluster)
+    dataset = torch.load(data_path, weights_only=False)
+    train_mask = dataset.CLUSTER_ID != val_cluster
+    test_mask = dataset.CLUSTER_ID == val_cluster
 
     # Convert to a 2d array
-    fcfp6 = np.stack(df_train["FCFP6"])
+    fcfp6 = np.stack(dataset.FCFP6[train_mask])
     bfcfp6 = (fcfp6 > 0).astype(np.int32)
-    atompair = np.stack(df_train["ATOMPAIR"])
+    atompair = np.stack(dataset.ATOMPAIR[train_mask])
     train_data = {
         "2048-bFCFP6": bfcfp6,
         "2048-FCFP6": fcfp6,
         "Atom Pair FP": atompair,
     }
-    binary_labels_train = df_train["LABEL"].to_numpy()
+    binary_labels_train = np.array(dataset.y[train_mask], dtype=bool)
 
     m = Model()
     m.fit(
         train_data = train_data,
         binary_labels = binary_labels_train,
-        clusters = clusters,
+        clusters = None,
         ensemble = 5,
     )
 
-    fcfp6 = np.stack(df_test["FCFP6"])
+    fcfp6 = np.stack(dataset.FCFP6[test_mask])
     bfcfp6 = (fcfp6 > 0).astype(np.int32)
-    atompair = np.stack(df_test["ATOMPAIR"])
+    atompair = np.stack(dataset.ATOMPAIR[test_mask])
     test_data = [
         bfcfp6,
         fcfp6,
         atompair,
     ]
-    y_test = df_test["LABEL"].to_numpy()
+    y_test = np.array(dataset.y[test_mask], dtype=bool)
 
     preds = m.screen_fingerprints(test_data)[0]
     discrete_preds = (preds > 0.3).astype(int)
@@ -701,9 +702,9 @@ def main():
     train_parser.add_argument('--out_pkl', type=str, required=True, help='Path to the output file containing the pickled trained model')
     
     # Subparser for the "train_valid" command
-    train_parser = subparsers.add_parser('train_valid', help='Train on (k-1) clusters and validate on kth cluster')
-    train_parser.add_argument('--data', type=str, required=True, help='Path to the data file (parquet with columns FCFP6, ATOMPAIR, LABEL, and CLUSTER_ID)')
-    train_parser.add_argument('--val_cluster', type=int, required=True, help='Cluster id used for validation')
+    train_valid_parser = subparsers.add_parser('train_valid', help='Train on (k-1) clusters and validate on kth cluster')
+    train_valid_parser.add_argument('--data', type=str, required=True, help='Path to the data file (parquet with columns FCFP6, ATOMPAIR, LABEL, and CLUSTER_ID)')
+    train_valid_parser.add_argument('--val_cluster', type=int, required=True, help='Cluster id used for validation')
     
     # Subparser for the "predict" command
     predict_parser = subparsers.add_parser('predict', help='Make predictions with a trained model')

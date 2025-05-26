@@ -247,7 +247,7 @@ process make_deldataset {
     """
     mkdir -p dataset/step_1
 
-    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
+    export PYTHONPATH="${projectDir}/src"
 
     make_dataset.py \
         input/parquet_file.pq \
@@ -318,15 +318,17 @@ process train_valid_wellnitz_2024 {
 
     input:
         tuple val(cluster_id),
-              file("input/dataset.pq")
+              file("input/dataset.pt")
         val wandb_key
 
     script:
     """
     wandb login ${wandb_key}
 
+    export PYTHONPATH="${projectDir}/src"
+
     wellnitz_2024.py train_valid \
-        --data input/dataseq.pq \
+        --data input/dataset.pt \
         --val_cluster ${cluster_id}
     """
 }

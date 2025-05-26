@@ -193,7 +193,7 @@ workflow STEP_1_WELLNITZ_CV {
         partitions = Channel.from(0..params.k_fold-1)
 
         // combine the Pytorch Dataset with the fold id
-        cv_input_ch = partitions.combine(train_dataset.clustered_pq)
+        cv_input_ch = partitions.combine(train_dataset.dataset_pt)
 
         // run cross validation of DELVAE model
         train_valid_wellnitz_2024( cv_input_ch, wandb_key )
