@@ -6,7 +6,7 @@ from torch.utils.data import Dataset
 class DELDataset(Dataset):
     def __init__(
         self, ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON, 
-        #ATOMPAIR, MW, ALOGP, 
+        ATOMPAIR, MW, ALOGP, 
         CLUSTER_ID, y
     ):
         """
@@ -35,9 +35,9 @@ class DELDataset(Dataset):
             == len(MACCS)
             == len(RDK)
             == len(AVALON)
-            #== len(ATOMPAIR)
-            #== len(MW)
-            #== len(ALOGP)
+            == len(ATOMPAIR)
+            == len(MW)
+            == len(ALOGP)
             == len(CLUSTER_ID)
             == len(y)
         ), "All tensors must have the same number of examples."
@@ -49,9 +49,9 @@ class DELDataset(Dataset):
         self.MACCS = MACCS
         self.RDK = RDK
         self.AVALON = AVALON
-        #self.ATOMPAIR = ATOMPAIR
-        #self.MW = MW
-        #self.ALOGP = ALOGP
+        self.ATOMPAIR = ATOMPAIR
+        self.MW = MW
+        self.ALOGP = ALOGP
         self.CLUSTER_ID = CLUSTER_ID
         self.y = y
 
@@ -70,9 +70,9 @@ class DELDataset(Dataset):
             self.MACCS[idx],
             self.RDK[idx],
             self.AVALON[idx],
-            #self.ATOMPAIR[idx],
-            #self.MW[idx],
-            #self.ALOGP[idx],
+            self.ATOMPAIR[idx],
+            self.MW[idx],
+            self.ALOGP[idx],
             self.CLUSTER_ID[idx],
             self.y[idx],
         )
@@ -81,7 +81,7 @@ class DELDataset(Dataset):
 class DELInferenceDataset(Dataset):
     def __init__(
         self, RandomID, ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON,
-        #ATOMPAIR, MW, ALOGP,
+        ATOMPAIR, MW, ALOGP,
         CLUSTER_ID
     ):
         """
@@ -111,9 +111,9 @@ class DELInferenceDataset(Dataset):
             == len(MACCS)
             == len(RDK)
             == len(AVALON)
-            #== len(ATOMPAIR)
-            #== len(MW)
-            #== len(ALOGP)
+            == len(ATOMPAIR)
+            == len(MW)
+            == len(ALOGP)
             == len(CLUSTER_ID)
         ), "All tensors must have the same number of examples."
         self.RandomID = RandomID
@@ -125,9 +125,9 @@ class DELInferenceDataset(Dataset):
         self.MACCS = MACCS
         self.RDK = RDK
         self.AVALON = AVALON
-        #self.ATOMPAIR = ATOMPAIR
-        #self.MW = MW
-        #self.ALOGP = ALOGP
+        self.ATOMPAIR = ATOMPAIR
+        self.MW = MW
+        self.ALOGP = ALOGP
         self.CLUSTER_ID = CLUSTER_ID
 
     def __len__(self):
@@ -146,8 +146,8 @@ class DELInferenceDataset(Dataset):
             self.MACCS[idx],
             self.RDK[idx],
             self.AVALON[idx],
-            #self.ATOMPAIR[idx],
-            #self.MW[idx],
-            #self.ALOGP[idx],
+            self.ATOMPAIR[idx],
+            self.MW[idx],
+            self.ALOGP[idx],
             self.CLUSTER_ID[idx],
         )

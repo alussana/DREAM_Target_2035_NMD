@@ -17,6 +17,8 @@ process train_valid_dalvae {
 
     script:
     """
+    CACHEBUST=42
+    
     export TORCH_HOME=${torch_cache_dir}
     
     export PYTHONPATH="${projectDir}/src"
@@ -25,7 +27,8 @@ process train_valid_dalvae {
 
     train_valid_DELVAE.py \
         input/dataset.pt \
-        ${cluster_id}
+        ${cluster_id} \
+        ${params.max_epochs} \
     """
 
 }
@@ -51,6 +54,8 @@ process fit_delvae {
 
     script:
     """
+    CACHEBUST=42
+
     export TORCH_HOME=${torch_cache_dir}
     
     export PYTHONPATH="${projectDir}/src"
@@ -61,11 +66,12 @@ process fit_delvae {
 
     fit_DELVAE.py \
         input/dataset.pt \
-        models/delvae.ckpt
+        models/delvae.ckpt \
+        ${params.max_epochs}
 
     # TMP: this is a hack to save the model in the correct location
     #      see main.nf for details
-    rsync models/delvae.ckpt ${params.model_ckpt_suffix_delvae}
+    #cp models/delvae.ckpt "${out_dir}/${params.model_ckpt_suffix_delvae}"
     """
 
 }

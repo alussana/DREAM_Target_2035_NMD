@@ -66,7 +66,7 @@ class DELVAE(pl.LightningModule):
         super().__init__()
         self.save_hyperparameters()
         
-        # Create 8 different VAEs for the 8 different fingerprint types
+        # Create 9 different VAEs for the 9 different fingerprint types
         self.vaes = nn.ModuleDict({
             'ecfp4': MolecularVAE(2048, 128, [1024, 512, 256]),
             'ecfp6': MolecularVAE(2048, 128, [1024, 512, 256]),
@@ -76,11 +76,12 @@ class DELVAE(pl.LightningModule):
             'maccs': MolecularVAE(167, 16, [64, 32]),
             'rdk': MolecularVAE(2048, 128, [1024, 512, 256]),
             'avalon': MolecularVAE(2048, 128, [1024, 512, 256]),
+            'atompair': MolecularVAE(2048, 128, [1024, 512, 256]),
         })
         
         # Classifier network
         classifier_layers = []
-        prev_dim = 7 * 128 + 16  # Concatenated latent representations
+        prev_dim = 8 * 128 + 16 + 2 # Concatenated latent representations + mw + alogp
         for hidden_dim in classifier_dims:
             classifier_layers.append(nn.Linear(prev_dim, hidden_dim))
             classifier_layers.append(nn.ReLU())
@@ -114,9 +115,11 @@ class DELVAE(pl.LightningModule):
 
             # Store latent vector
             latent_vectors.append(z)
-        
-        # Concatenate all latent representations
-        combined_latent = torch.cat(latent_vectors, dim=1)
+
+        # Concatenate all latent representations with mw and alogp
+        mw = batch['mw'].view(-1, 1)
+        alogp = batch['alogp'].view(-1, 1)
+        combined_latent = torch.cat(latent_vectors + [mw, alogp], dim=1)
         
         # Feed to classifier
         prediction = self.classifier(combined_latent)
@@ -197,9 +200,11 @@ class DELVAE(pl.LightningModule):
             
             # Store latent vector
             latent_vectors.append(z)
-        
-        # Concatenate all latent representations
-        combined_latent = torch.cat(latent_vectors, dim=1)
+
+        # Concatenate all latent representations with mw and alogp
+        mw = batch['mw'].view(-1, 1)
+        alogp = batch['alogp'].view(-1, 1)
+        combined_latent = torch.cat(latent_vectors + [mw, alogp], dim=1)
         
         # Feed to classifier to get predictions
         prediction = self.classifier(combined_latent)

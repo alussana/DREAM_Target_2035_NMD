@@ -15,6 +15,7 @@ def main():
     # parse command line arguments
     dataset_pt = sys.argv[1]
     val_cluster = int(sys.argv[2])
+    max_epochs = int(sys.argv[3])
 
     torch.set_float32_matmul_precision('medium')
 
@@ -35,7 +36,7 @@ def main():
 
     # Initialize the trainer
     trainer = pl.Trainer(
-        max_epochs=50,
+        max_epochs=max_epochs,
         accelerator='auto',
         logger=wandb_logger,
     )

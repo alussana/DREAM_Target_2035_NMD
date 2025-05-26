@@ -128,10 +128,10 @@ workflow STEP_1_PREDICT {
         dataset_pt = STEP_1_TEST_DATASET()
 
         // run inference of DELVAE model
-        //predictions = inference_dalvae( dataset_pt, "${out_dir}${params.model_ckpt_suffix_delvae}" )
+        //predictions_delvae = inference_dalvae( dataset_pt, "${out_dir}/${params.model_ckpt_suffix_delvae}" )
 
         // publish the results
-        //publish( predictions, "inference/step_1/DELVAE/inference_results.tsv" )
+        //publish( predictions_delvae, "inference/step_1/DELVAE/inference_results.tsv" )
 
 }
 
@@ -189,16 +189,16 @@ workflow STEP_1 {
         train_dataset = STEP_1_TRAIN_DATASET()
 
         // perform cross validation on the training dataset with available models
-        //STEP_1_CV( train_dataset.dataset_pt, wandb_key )
+        STEP_1_CV( train_dataset.dataset_pt, wandb_key )
 
         // perform full training on the training dataset with available models
         STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
 
-        // perform inference on the test dataset with available models
         // TMP: because of weird Nextflow issues we run inference as a separate
         //      intependent workflow; see STEP_1_PREDICT()
         // prepare the test dataset
-        test_dataset = STEP_1_TEST_DATASET()
+        //test_dataset = STEP_1_TEST_DATASET()
+        // perform inference on the test dataset with available models
         //predictions = STEP_1_INFERENCE( test_dataset.dataset_pt )
 
 }
