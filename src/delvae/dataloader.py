@@ -120,6 +120,7 @@ def create_inference_dataloader(dataset, batch_size=128, num_workers=4, pin_memo
     
     # Custom collate function to format batch for DELVAE
     def collate_fn(batch):
+        random_id_list = []
         ecfp4_list = []
         ecfp6_list = []
         fcfp4_list = []
@@ -134,20 +135,22 @@ def create_inference_dataloader(dataset, batch_size=128, num_workers=4, pin_memo
 
         for sample in batch:
             # When using Subset, each sample is already the tuple returned by __getitem__
-            ecfp4_list.append(sample[1])    # ECFP4 is at index 1 (RandomID is at index 0)
-            ecfp6_list.append(sample[2])    # ECFP6 is at index 2
-            fcfp4_list.append(sample[3])    # FCFP4 is at index 3
-            fcfp6_list.append(sample[4])    # FCFP6 is at index 4
-            toptor_list.append(sample[5])   # TOPTOR is at index 5
-            maccs_list.append(sample[6])    # MACCS is at index 6
-            rdk_list.append(sample[7])      # RDK is at index 7
-            avalon_list.append(sample[8])   # AVALON is at index 8
-            atompair_list.append(sample[9]) # ATOMPAIR is at index 9
-            mw_list.append(sample[10])      # MW is at index 10
-            alogp_list.append(sample[11])   # ALOGP is at index 11
+            random_id_list.append(sample[0])    # RandomID is at index 0
+            ecfp4_list.append(sample[1])        # ECFP4 is at index 1
+            ecfp6_list.append(sample[2])        # ECFP6 is at index 2
+            fcfp4_list.append(sample[3])        # FCFP4 is at index 3
+            fcfp6_list.append(sample[4])        # FCFP6 is at index 4
+            toptor_list.append(sample[5])       # TOPTOR is at index 5
+            maccs_list.append(sample[6])        # MACCS is at index 6
+            rdk_list.append(sample[7])          # RDK is at index 7
+            avalon_list.append(sample[8])       # AVALON is at index 8
+            atompair_list.append(sample[9])     # ATOMPAIR is at index 9
+            mw_list.append(sample[10])          # MW is at index 10
+            alogp_list.append(sample[11])       # ALOGP is at index 11
         
         # Convert lists to tensors
         return {
+            'random_id': random_id_list,
             'ecfp4': torch.stack(ecfp4_list) if isinstance(ecfp4_list[0], torch.Tensor) else torch.tensor(ecfp4_list),
             'ecfp6': torch.stack(ecfp6_list) if isinstance(ecfp6_list[0], torch.Tensor) else torch.tensor(ecfp6_list),
             'fcfp4': torch.stack(fcfp4_list) if isinstance(fcfp4_list[0], torch.Tensor) else torch.tensor(fcfp4_list),

@@ -10,18 +10,21 @@ from delvae.model import DELVAE
 from delvae.dataloader import create_inference_dataloader
 
 
-def flatten_predictions(predictions):
+def flatten_predictions(predictions, random_ids):
     """
-    Flatten the predictions from the model.
+    Flatten the predictions from the model and pair with RandomIDs.
+    
     Args:
-        predictions (list): List of predictions from the model.
+        predictions (list): List of prediction tensors from the model.
+        random_ids (list): List of RandomID lists corresponding to each batch.
+    
     Returns:
-        list: Flattened predictions.
+        list: List of dictionaries with 'RandomID' and 'Prediction' for each sample.
     """
     flattened = []
-    for batch in predictions:
-        for item in batch:
-            flattened.append(float(item))
+    for batch_preds, batch_ids in zip(predictions, random_ids):
+        for pred, rid in zip(batch_preds, batch_ids):
+            flattened.append({'RandomID': rid, 'Prediction': float(pred)})
     return flattened
 
 
@@ -29,6 +32,7 @@ def main():
     # parse command line arguments
     dataset_pt = sys.argv[1]
     model_ckpt = sys.argv[2]
+    inference_results = sys.argv[3]
 
     torch.set_float32_matmul_precision('medium')
 
@@ -49,9 +53,17 @@ def main():
     # Perform inference
     predictions = trainer.predict(model, dataloaders=dataloader)
 
-    # Save the predictions
-    df = pd.DataFrame(flatten_predictions(predictions))
-    print(df.to_csv(sep="\t", index=False))
+    # Extract RandomIDs from dataloader batches
+    random_ids = []
+    for batch in dataloader:
+        random_ids.append(batch['random_id'])
+
+    # Flatten the predictions and pair with RandomIDs
+    results = flatten_predictions(predictions, random_ids)
+
+    # Save the predictions with RandomIDs
+    df = pd.DataFrame(results)
+    df.to_csv(inference_results, sep="\t", index=False)
 
 
 if __name__ == "__main__":

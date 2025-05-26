@@ -55,12 +55,12 @@ def main():
 
     # Process all columns to tensors
     tensors = {}
-    for col in required_columns:  # Process all fingerprints and cluster ID
+    for col in required_columns[1:]:  # Process all fingerprints
         tensors[col] = process_column_to_tensor(df, col)
 
     # Create the dataset
     dataset = DELInferenceDataset(
-        RandomID=tensors["RandomID"],
+        RandomID=list(df["RandomID"].values),
         ECFP4=tensors["ECFP4"],
         ECFP6=tensors["ECFP6"],
         FCFP4=tensors["FCFP4"],

@@ -17,9 +17,9 @@ include { train_wellnitz_2024 } from './modules/dataset'
 include { predict_wellnitz_2024 } from './modules/dataset'
 include { validate_wellnitz_2024 } from './modules/dataset'
 
-include { train_valid_dalvae } from './modules/model_runs'
+include { train_valid_delvae } from './modules/model_runs'
 include { fit_delvae } from './modules/model_runs'
-include { inference_dalvae } from './modules/model_runs'
+include { inference_delvae } from './modules/model_runs'
 
 
 workflow STEP_1_TRAIN_DATASET {
@@ -58,7 +58,7 @@ workflow STEP_1_CV {
         cv_input_ch = partitions.combine(dataset_pt)
 
         // run cross validation of DELVAE model
-        train_valid_dalvae( cv_input_ch, wandb_key )
+        train_valid_delvae( cv_input_ch, wandb_key )
 
         // run cross validation of DELVA model
         //train_valid_cv_delva( cv_input_ch, wandb_key )
@@ -76,6 +76,9 @@ workflow STEP_1_FULL_TRAINING {
     main:
         // run full training of DELVAE model
         delvae = fit_delvae( dataset_pt, wandb_key )
+
+    emit:
+        delvae
 
 }
 
@@ -110,10 +113,13 @@ workflow STEP_1_INFERENCE {
     main:
 
         // run inference of DELVAE model
-        predictions = inference_dalvae( dataset_pt, delvae )
+        predictions_delvae = inference_delvae( dataset_pt, delvae )
 
         // publish the results
-        publish( predictions, "inference/step_1/DELVAE/inference_results.tsv" )
+        publish( predictions_delvae, "inference/step_1/DELVAE/inference_results.tsv" )
+
+    emit:
+        predictions_delvae
 
 }
 
@@ -128,7 +134,7 @@ workflow STEP_1_PREDICT {
         dataset_pt = STEP_1_TEST_DATASET()
 
         // run inference of DELVAE model
-        //predictions_delvae = inference_dalvae( dataset_pt, "${out_dir}/${params.model_ckpt_suffix_delvae}" )
+        //predictions_delvae = inference_delvae( dataset_pt, "${out_dir}/${params.model_ckpt_suffix_delvae}" )
 
         // publish the results
         //publish( predictions_delvae, "inference/step_1/DELVAE/inference_results.tsv" )
@@ -192,14 +198,17 @@ workflow STEP_1 {
         STEP_1_CV( train_dataset.dataset_pt, wandb_key )
 
         // perform full training on the training dataset with available models
-        STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
+        models = STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
 
         // TMP: because of weird Nextflow issues we run inference as a separate
         //      intependent workflow; see STEP_1_PREDICT()
+        
         // prepare the test dataset
-        //test_dataset = STEP_1_TEST_DATASET()
+        test_dataset = STEP_1_TEST_DATASET()
+        
         // perform inference on the test dataset with available models
-        //predictions = STEP_1_INFERENCE( test_dataset.dataset_pt )
+        predictions = STEP_1_INFERENCE( test_dataset.dataset_pt,
+                                        models.delvae )
 
 }
 

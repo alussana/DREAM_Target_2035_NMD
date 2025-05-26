@@ -4,9 +4,9 @@ nextflow.enable.dsl=2
 
 
 /*
-train and validate DALVAE model
+train and validate delvae model
 */
-process train_valid_dalvae {
+process train_valid_delvae {
 
     label 'lightning'
 
@@ -18,7 +18,7 @@ process train_valid_dalvae {
     script:
     """
     CACHEBUST=42
-    
+
     export TORCH_HOME=${torch_cache_dir}
     
     export PYTHONPATH="${projectDir}/src"
@@ -35,7 +35,7 @@ process train_valid_dalvae {
 
 
 /*
-fit DALVAE model
+fit delvae model
 */
 process fit_delvae {
 
@@ -78,9 +78,9 @@ process fit_delvae {
 
 
 /*
-run inference with DALVAE model
+run inference with DELVAE model
 */
-process inference_dalvae {
+process inference_delvae {
 
     label 'lightning'
 
@@ -93,6 +93,8 @@ process inference_dalvae {
 
     script:
     """
+    CACHEBUST=42
+    
     export TORCH_HOME=${torch_cache_dir}
     
     export PYTHONPATH="${projectDir}/src"
@@ -100,7 +102,7 @@ process inference_dalvae {
     inference_DELVAE.py \
         input/dataset.pt \
         input/model.ckpt \
-        > inference_results.tsv
+        inference_results.tsv
     """
 
 }
