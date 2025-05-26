@@ -36,7 +36,7 @@ def main():
 
     # Load all required columns at once for efficiency
     required_columns = [
-        "RandomID"
+        "RandomID",
         "ECFP4",
         "ECFP6",
         "FCFP4",
@@ -45,9 +45,9 @@ def main():
         "MACCS",
         "RDK",
         "AVALON",
-        "ATOMPAIR",
-        "MW",
-        "AlogP",
+        #"ATOMPAIR",
+        #"MW",
+        #"AlogP",
         "CLUSTER_ID",
     ]
 
@@ -69,9 +69,9 @@ def main():
         MACCS=tensors["MACCS"],
         RDK=tensors["RDK"],
         AVALON=tensors["AVALON"],
-        ATOMPAIR=tensors["ATOMPAIR"],
-        MW=tensors["MW"],
-        ALOGP=tensors["AlogP"],
+        #ATOMPAIR=tensors["ATOMPAIR"],
+        #MW=tensors["MW"],
+        #ALOGP=tensors["AlogP"],
         CLUSTER_ID=tensors["CLUSTER_ID"],
     )
 

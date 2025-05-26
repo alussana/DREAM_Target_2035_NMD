@@ -65,7 +65,7 @@ process fit_delvae {
 
     # TMP: this is a hack to save the model in the correct location
     #      see main.nf for details
-    rsync models/delvae.ckpt ${params.model_ckpt_delvae}
+    rsync models/delvae.ckpt ${params.model_ckpt_suffix_delvae}
     """
 
 }

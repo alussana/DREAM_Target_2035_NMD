@@ -77,7 +77,6 @@ process concatenate {
 read wandb API key
 */
 process read_wandb_key {
-    executor "local"
   
     output:
         env KEY 

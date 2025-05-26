@@ -192,7 +192,7 @@ workflow STEP_1 {
         //STEP_1_CV( train_dataset.dataset_pt, wandb_key )
 
         // perform full training on the training dataset with available models
-        //STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
+        STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
 
         // perform inference on the test dataset with available models
         // TMP: because of weird Nextflow issues we run inference as a separate

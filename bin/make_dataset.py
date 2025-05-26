@@ -44,6 +44,9 @@ def main():
         "MACCS",
         "RDK",
         "AVALON",
+        #"ATOMPAIR",
+        #"MW",
+        #"ALOGP",
         "CLUSTER_ID",
         "LABEL",
     ]
@@ -68,6 +71,9 @@ def main():
         MACCS=tensors["MACCS"],
         RDK=tensors["RDK"],
         AVALON=tensors["AVALON"],
+        #ATOMPAIR=tensors["ATOMPAIR"],
+        #MW=tensors["MW"],
+        #ALOGP=tensors["ALOGP"],
         CLUSTER_ID=tensors["CLUSTER_ID"],
         y=y,
     )
