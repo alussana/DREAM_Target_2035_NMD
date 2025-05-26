@@ -132,6 +132,7 @@ def create_inference_dataloader(dataset, batch_size=128, num_workers=4, pin_memo
         atompair_list = []
         mw_list = []
         alogp_list = []
+        cluster_id_list = []
 
         for sample in batch:
             # When using Subset, each sample is already the tuple returned by __getitem__
@@ -147,6 +148,7 @@ def create_inference_dataloader(dataset, batch_size=128, num_workers=4, pin_memo
             atompair_list.append(sample[9])     # ATOMPAIR is at index 9
             mw_list.append(sample[10])          # MW is at index 10
             alogp_list.append(sample[11])       # ALOGP is at index 11
+            cluster_id_list.append(sample[12])  # CLUSTER_ID is at index 12
         
         # Convert lists to tensors
         return {
@@ -162,6 +164,7 @@ def create_inference_dataloader(dataset, batch_size=128, num_workers=4, pin_memo
             'atompair': torch.stack(atompair_list) if isinstance(atompair_list[0], torch.Tensor) else torch.tensor(atompair_list),
             'mw': torch.stack(mw_list) if isinstance(mw_list[0], torch.Tensor) else torch.tensor(mw_list),
             'alogp': torch.stack(alogp_list) if isinstance(alogp_list[0], torch.Tensor) else torch.tensor(alogp_list),
+            'cluster_id': torch.tensor(cluster_id_list) if isinstance(cluster_id_list[0], int) else torch.stack(cluster_id_list)
         }
     
     # Create DataLoader

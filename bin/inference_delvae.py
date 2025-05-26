@@ -10,7 +10,7 @@ from delvae.model import DELVAE
 from delvae.dataloader import create_inference_dataloader
 
 
-def flatten_predictions(predictions, random_ids):
+def flatten_predictions(predictions, random_ids, cluster_ids):
     """
     Flatten the predictions from the model and pair with RandomIDs.
     
@@ -22,9 +22,10 @@ def flatten_predictions(predictions, random_ids):
         list: List of dictionaries with 'RandomID' and 'Prediction' for each sample.
     """
     flattened = []
-    for batch_preds, batch_ids in zip(predictions, random_ids):
-        for pred, rid in zip(batch_preds, batch_ids):
-            flattened.append({'RandomID': rid, 'Prediction': float(pred)})
+    for batch_preds, batch_ids, batch_clusts in zip(predictions, random_ids, cluster_ids):
+        for pred, rid, clust in zip(batch_preds, batch_ids, batch_clusts):
+            flattened.append({'RandomID': rid, 'Prediction': float(pred), 
+                             'ClusterID': int(clust)})
     return flattened
 
 
@@ -58,8 +59,13 @@ def main():
     for batch in dataloader:
         random_ids.append(batch['random_id'])
 
+    # Extract cluster IDs from dataloader batches
+    cluster_ids = []
+    for batch in dataloader:
+        cluster_ids.append(batch['cluster_id'])
+
     # Flatten the predictions and pair with RandomIDs
-    results = flatten_predictions(predictions, random_ids)
+    results = flatten_predictions(predictions, random_ids, cluster_ids)
 
     # Save the predictions with RandomIDs
     df = pd.DataFrame(results)

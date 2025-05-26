@@ -2,7 +2,7 @@
 
 nextflow.enable.dsl=2
 
-include { publish } from './modules/utils'
+include { publish; publish as pub_delvae; publish as pub_delvaefp; publish as pub_delformer } from './modules/utils'
 include { split } from './modules/utils'
 include { concatenate } from './modules/utils'
 include { read_wandb_key } from './modules/utils'
@@ -126,7 +126,8 @@ workflow STEP_1_INFERENCE {
         predictions_delvaefp = inference_delvaefp( dataset_pt, delvaefp )
 
         // publish the results
-        publish( predictions_delvae, "inference/step_1/DELVAE/inference_results.tsv" )
+        pub_delvae( predictions_delvae, "inference/step_1/DELVAE/inference_results.tsv" )
+        pub_delvaefp( predictions_delvaefp, "inference/step_1/DELVAEFP/inference_results.tsv" )
 
     emit:
         predictions_delvae
