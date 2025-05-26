@@ -19,11 +19,13 @@ include { validate_wellnitz_2024 } from './modules/dataset'
 
 include { train_valid_delvae } from './modules/model_runs'
 include { train_valid_delvaefp } from './modules/model_runs'
+include { train_valid_delformer } from './modules/model_runs'
 include { fit_delvae } from './modules/model_runs'
 include { fit_delvaefp } from './modules/model_runs'
+include { fit_delformer } from './modules/model_runs'
 include { inference_delvae } from './modules/model_runs'
 include { inference_delvaefp } from './modules/model_runs'
-
+include { inference_delformer } from './modules/model_runs'
 
 workflow STEP_1_TRAIN_DATASET {
 
@@ -66,6 +68,9 @@ workflow STEP_1_CV {
         // run cross validation of DELVAEFP model
         train_valid_delvaefp( cv_input_ch, wandb_key )
 
+        // run cross validation of DELFORMER model
+        train_valid_delformer( cv_input_ch, wandb_key )
+
 }
 
 
@@ -82,9 +87,13 @@ workflow STEP_1_FULL_TRAINING {
         // run full training of DELVAEFP model
         delvaefp = fit_delvaefp( dataset_pt, wandb_key )
 
+        // run full training of DELFORMER model
+        delformer = fit_delformer( dataset_pt, wandb_key )
+
     emit:
         delvae
         delvaefp
+        delformer
 
 }
 
@@ -116,6 +125,7 @@ workflow STEP_1_INFERENCE {
         dataset_pt
         delvae
         delvaefp
+        delformer
 
     main:
 
@@ -125,13 +135,18 @@ workflow STEP_1_INFERENCE {
         // run inference of DELVAEFP model
         predictions_delvaefp = inference_delvaefp( dataset_pt, delvaefp )
 
+        // run inference of DELFORMER model
+        predictions_delformer = inference_delformer( dataset_pt, delformer )
+
         // publish the results
         pub_delvae( predictions_delvae, "inference/step_1/DELVAE/inference_results.tsv" )
         pub_delvaefp( predictions_delvaefp, "inference/step_1/DELVAEFP/inference_results.tsv" )
+        pub_delformer( predictions_delformer, "inference/step_1/DELFOMER/inference_results.tsv" )
 
     emit:
         predictions_delvae
         predictions_delvaefp
+        predictions_delformer
 
 }
 
@@ -221,7 +236,8 @@ workflow STEP_1 {
         // perform inference on the test dataset with available models
         predictions = STEP_1_INFERENCE( test_dataset.dataset_pt,
                                         models.delvae,
-                                        models.delvaefp )
+                                        models.delvaefp,
+                                        models.delformer )
 
 }
 

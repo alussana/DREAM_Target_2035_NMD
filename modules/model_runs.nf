@@ -66,6 +66,37 @@ process train_valid_delvaefp {
 
 
 /*
+train and validate delformer model
+*/
+process train_valid_delformer {
+
+    label 'lightning'
+
+    input:
+        tuple val(cluster_id),
+              file("input/dataset.pt")
+        val wandb_key
+
+    script:
+    """
+    CACHEBUST=42
+
+    export TORCH_HOME=${torch_cache_dir}
+    
+    export PYTHONPATH="${projectDir}/src"
+
+    wandb login ${wandb_key}
+
+    train_valid_delformer.py \
+        input/dataset.pt \
+        ${cluster_id} \
+        ${params.max_epochs} \
+    """
+
+}
+
+
+/*
 fit delvae model
 */
 process fit_delvae {
@@ -152,6 +183,49 @@ process fit_delvaefp {
 
 
 /*
+fit delformer model
+*/
+process fit_delformer {
+
+    label 'lightning'
+
+    publishDir "${out_dir}",
+                pattern: 'models/*.ckpt',
+                mode: 'copy'
+
+    input:
+        path "input/dataset.pt"
+        val wandb_key
+
+    output:
+        path "models/delformer.ckpt"
+
+    script:
+    """
+    CACHEBUST=42
+
+    export TORCH_HOME=${torch_cache_dir}
+    
+    export PYTHONPATH="${projectDir}/src"
+
+    mkdir -p models
+
+    wandb login ${wandb_key}
+
+    fit_delformer.py \
+        input/dataset.pt \
+        models/delformer.ckpt \
+        ${params.max_epochs}
+
+    # TMP: this is a hack to save the model in the correct location
+    #      see main.nf for details
+    #cp models/delformer.ckpt "${out_dir}/${params.model_ckpt_suffix_delformer}"
+    """
+
+}
+
+
+/*
 run inference with DELVAE model
 */
 process inference_delvae {
@@ -205,6 +279,37 @@ process inference_delvaefp {
     export PYTHONPATH="${projectDir}/src"
 
     inference_delvaefp.py \
+        input/dataset.pt \
+        input/model.ckpt \
+        inference_results.tsv
+    """
+
+}
+
+
+/*
+run inference with delformer model
+*/
+process inference_delformer {
+
+    label 'lightning'
+
+    input:
+        path "input/dataset.pt"
+        path "input/model.ckpt"
+
+    output:
+        path "inference_results.tsv"
+
+    script:
+    """
+    CACHEBUST=42
+    
+    export TORCH_HOME=${torch_cache_dir}
+    
+    export PYTHONPATH="${projectDir}/src"
+
+    inference_delformer.py \
         input/dataset.pt \
         input/model.ckpt \
         inference_results.tsv
