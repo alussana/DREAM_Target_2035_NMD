@@ -6,6 +6,10 @@ import torch.nn.functional as F
 import pytorch_lightning as pl
 from torch.optim import Adam
 
+from sklearn.metrics import precision_score, recall_score, roc_auc_score, balanced_accuracy_score, \
+    average_precision_score, roc_curve, precision_score, f1_score, accuracy_score, \
+    precision_recall_curve
+
 
 class MolecularVAE(nn.Module):
     def __init__(self, input_dim=2048, latent_dim=128, hidden_dims=[1024, 512, 256]):
