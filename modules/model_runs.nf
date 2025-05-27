@@ -21,7 +21,7 @@ process train_valid_delvae {
 
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     wandb login ${wandb_key}
 
@@ -52,7 +52,7 @@ process train_valid_delvaefp {
 
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     wandb login ${wandb_key}
 
@@ -83,7 +83,7 @@ process train_valid_delformer {
 
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     wandb login ${wandb_key}
 
@@ -93,6 +93,58 @@ process train_valid_delformer {
         ${params.max_epochs} \
     """
 
+}
+
+
+/*
+Run cross validation for Wellnitz et al. 2024 model
+The process expects a pytorch dataset with columns FCFP6, ATOMPAIR, LABEL, and CLUSTER_ID.
+
+Refs:
+- https://chemrxiv.org/engage/chemrxiv/article-details/670840a551558a15efbab1ff
+- https://github.com/jimmyjbling/SGC-DEL-ML-WDR91
+*/
+process train_valid_wellnitz_2024 {
+    memory '64 GB'
+    cpus 8
+
+    input:
+        tuple val(cluster_id),
+              file("input/dataset.pt")
+        val wandb_key
+
+    script:
+    """
+    wandb login ${wandb_key}
+
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
+
+    wellnitz_2024.py train_valid \
+        --data input/dataset.pt \
+        --val_cluster ${cluster_id}
+    """
+}
+
+
+process train_valid_svm {
+    memory '64 GB'
+    cpus 8
+
+    input:
+        tuple val(cluster_id),
+              file("input/dataset.pt")
+        val wandb_key
+
+    script:
+    """
+    wandb login ${wandb_key}
+
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
+
+    delsvm.py train_valid \
+        --data input/dataset.pt \
+        --val_cluster ${cluster_id}
+    """
 }
 
 
@@ -120,7 +172,7 @@ process fit_delvae {
 
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     mkdir -p models
 
@@ -163,7 +215,7 @@ process fit_delvaefp {
 
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     mkdir -p models
 
@@ -206,7 +258,7 @@ process fit_delformer {
 
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     mkdir -p models
 
@@ -220,6 +272,36 @@ process fit_delformer {
     # TMP: this is a hack to save the model in the correct location
     #      see main.nf for details
     #cp models/delformer.ckpt "${out_dir}/${params.model_ckpt_suffix_delformer}"
+    """
+
+}
+
+
+/* fit wellnitz 2024 model */
+process fit_wellnitz_2024 {
+
+    publishDir "${out_dir}",
+                pattern: 'models/*.pkl',
+                mode: 'copy'
+
+    input:
+        path "input/dataset.pt"
+        val wandb_key
+
+    output:
+        path "models/wellnitz_2024.pkl"
+
+    script:
+    """
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
+
+    mkdir -p models
+
+    wandb login ${wandb_key}
+
+    wellnitz_2024.py train \
+        --data input/dataset.pt \
+        --out_pkl models/wellnitz_2024.pkl
     """
 
 }
@@ -245,7 +327,7 @@ process inference_delvae {
     
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     inference_delvae.py \
         input/dataset.pt \
@@ -276,7 +358,7 @@ process inference_delvaefp {
     
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     inference_delvaefp.py \
         input/dataset.pt \
@@ -307,12 +389,37 @@ process inference_delformer {
     
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     inference_delformer.py \
         input/dataset.pt \
         input/model.ckpt \
         inference_results.tsv
+    """
+
+}
+
+/* Run inference with Wellnitz model */
+process inference_wellnitz_2024 {
+
+    publishDir "${out_dir}",
+                pattern: 'models/*.tsv',
+                mode: 'copy'
+
+    input:
+        path "input/dataset.pt"
+        path "input/model.pkl"
+
+    output:
+        path "inference_results.tsv"
+
+    script:
+    """
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
+    wellnitz_2024.py predict \
+        --data input/dataset.pt \
+        --model input/model.pkl \
+        --out_tsv inference_results.tsv
     """
 
 }

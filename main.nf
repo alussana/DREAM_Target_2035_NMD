@@ -2,7 +2,7 @@
 
 nextflow.enable.dsl=2
 
-include { publish; publish as pub_delvae; publish as pub_delvaefp; publish as pub_delformer } from './modules/utils'
+include { publish; publish as pub_delvae; publish as pub_delvaefp; publish as pub_delformer; publish as pub_wellnitz } from './modules/utils'
 include { split } from './modules/utils'
 include { concatenate } from './modules/utils'
 include { read_wandb_key } from './modules/utils'
@@ -13,20 +13,19 @@ include { make_deldataset } from './modules/dataset'
 include { assign_inference_clusters } from './modules/dataset'
 include { viz_inference_clusters } from './modules/dataset'
 include { make_inference_deldataset } from './modules/dataset'
-include { train_wellnitz_2024 } from './modules/dataset'
-include { train_valid_wellnitz_2024 } from './modules/dataset'
-include { predict_wellnitz_2024 } from './modules/dataset'
-include { validate_wellnitz_2024 } from './modules/dataset'
 
 include { train_valid_delvae } from './modules/model_runs'
 include { train_valid_delvaefp } from './modules/model_runs'
 include { train_valid_delformer } from './modules/model_runs'
+include { train_valid_wellnitz_2024 } from './modules/model_runs'
 include { fit_delvae } from './modules/model_runs'
 include { fit_delvaefp } from './modules/model_runs'
 include { fit_delformer } from './modules/model_runs'
+include { fit_wellnitz_2024 } from './modules/model_runs'
 include { inference_delvae } from './modules/model_runs'
 include { inference_delvaefp } from './modules/model_runs'
 include { inference_delformer } from './modules/model_runs'
+include { inference_wellnitz_2024 } from './modules/model_runs'
 
 workflow STEP_1_TRAIN_DATASET {
 
@@ -72,6 +71,9 @@ workflow STEP_1_CV {
         // run cross validation of DELFORMER model
         train_valid_delformer( cv_input_ch, wandb_key )
 
+        // run cross validation of Wellnitz model
+        train_valid_wellnitz_2024( cv_input_ch, wandb_key )
+
 }
 
 
@@ -91,10 +93,14 @@ workflow STEP_1_FULL_TRAINING {
         // run full training of DELFORMER model
         delformer = fit_delformer( dataset_pt, wandb_key )
 
+        // run full training of Wellnitz model
+        wellnitz = fit_wellnitz_2024( dataset_pt, wandb_key )
+
     emit:
         delvae
         delvaefp
         delformer
+        wellnitz
 
 }
 
@@ -127,6 +133,7 @@ workflow STEP_1_INFERENCE {
         delvae
         delvaefp
         delformer
+        wellnitz
 
     main:
 
@@ -139,15 +146,20 @@ workflow STEP_1_INFERENCE {
         // run inference of DELFORMER model
         predictions_delformer = inference_delformer( dataset_pt, delformer )
 
+        // run inference of Wellnitz model
+        predictions_wellnitz = inference_wellnitz_2024( dataset_pt, delformer )
+
         // publish the results
         pub_delvae( predictions_delvae, "inference/step_1/DELVAE/inference_results.tsv" )
         pub_delvaefp( predictions_delvaefp, "inference/step_1/DELVAEFP/inference_results.tsv" )
         pub_delformer( predictions_delformer, "inference/step_1/DELFOMER/inference_results.tsv" )
+        pub_wellnitz( predictions_wellnitz, "inference/step_1/Wellnitz_2024/inference_results.tsv" )
 
     emit:
         predictions_delvae
         predictions_delvaefp
         predictions_delformer
+        predictions_wellnitz
 
 }
 
@@ -168,67 +180,6 @@ workflow STEP_1_INFERENCE {
         //publish( predictions_delvae, "inference/step_1/DELVAE/inference_results.tsv" )
 
 }*/
-
-
-workflow STEP_1_WELLNITZ_TRAIN_DATASET {
-
-    main:
-        train_dataset = STEP_1_TRAIN_DATASET()
-
-        wellnitz_model = train_wellnitz_2024(train_dataset.clustered_pq)
-
-    emit:
-        wellnitz_model
-}
-
-
-workflow STEP_1_WELLNITZ_CV {
-
-    main:
-        wandb_key = read_wandb_key()
-
-        train_dataset = STEP_1_TRAIN_DATASET()
-
-        // list of cross validation folds: 1 to k
-        partitions = Channel.from(0..params.k_fold-1)
-
-        // combine the Pytorch Dataset with the fold id
-        cv_input_ch = partitions.combine(train_dataset.dataset_pt)
-
-        // run cross validation of DELVAE model
-        train_valid_wellnitz_2024( cv_input_ch, wandb_key )
-}
-
-
-workflow STEP_1_PREDICT_WELLNITZ_TRAIN_DATASET {
-
-    main:
-        // TMP: for now we are using a locally stored dataset
-        dataset_pq = Channel.fromPath("${step_1_train_pq}")
-        pretrained_model = Channel.fromPath("${wellnitz_gbt_big_model}")
-
-        dataset_with_wellnitz_pred_pq = predict_wellnitz_2024( pretrained_model, dataset_pq )
-        dataset_with_wellnitz_pred_png = validate_wellnitz_2024( dataset_with_wellnitz_pred_pq )
-
-    emit:
-        dataset_with_wellnitz_pred_pq
-
-}
-
-
-workflow STEP_1_PREDICT_WELLNITZ_TEST_DATASET {
-
-    main:
-        // TMP: for now we are using a locally stored dataset
-        dataset_pq = Channel.fromPath("${step_1_test_pq}")
-        pretrained_model = Channel.fromPath("${wellnitz_gbt_big_model}")
-
-        dataset_with_wellnitz_pred_pq = predict_wellnitz_2024( pretrained_model, dataset_pq )
-
-    emit:
-        dataset_with_wellnitz_pred_pq
-
-}
 
 
 workflow STEP_1 {
@@ -256,7 +207,8 @@ workflow STEP_1 {
         predictions = STEP_1_INFERENCE( test_dataset.dataset_pt,
                                         models.delvae,
                                         models.delvaefp,
-                                        models.delformer )
+                                        models.delformer,
+                                        models.wellnitz )
 
 }
 

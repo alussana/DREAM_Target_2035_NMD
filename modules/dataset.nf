@@ -247,7 +247,7 @@ process make_deldataset {
     """
     mkdir -p dataset/step_1
 
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     make_dataset.py \
         input/parquet_file.pq \
@@ -296,69 +296,13 @@ process make_inference_deldataset {
     """
     mkdir -p dataset/step_1
 
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     make_inference_dataset.py \
         input/parquet_file.pq \
         dataset/step_1/DELDataset_test.pt
     """
 
-}
-
-/*
-Run cross validation for Wellnitz et al. 2024 model
-The process expects a pytorch dataset with columns FCFP6, ATOMPAIR, LABEL, and CLUSTER_ID.
-*/
-process train_valid_wellnitz_2024 {
-    memory '64 GB'
-    cpus 8
-
-    publishDir "${out_dir}",
-                mode: 'copy'
-
-    input:
-        tuple val(cluster_id),
-              file("input/dataset.pt")
-        val wandb_key
-
-    script:
-    """
-    wandb login ${wandb_key}
-
-    export PYTHONPATH="${projectDir}/src"
-
-    wellnitz_2024.py train_valid \
-        --data input/dataset.pt \
-        --val_cluster ${cluster_id}
-    """
-}
-
-/*
-Train the model described in Wellnitz et al. 2024 using the code they provided.
-The process expects a pq file with columns FCFP6, ATOMPAIR, LABEL, and CLUSTER_ID.
-*/
-process train_wellnitz_2024 {
-    memory '64 GB'
-    cpus 8
-
-    publishDir "${out_dir}",
-                mode: 'copy'
-
-    input:
-        path 'input/parquet_file.pq'
-
-    output:
-        path 'dataset/gbt_big.pkl'
-
-    script:
-    """
-    mkdir -p dataset
-
-    wellnitz_2024.py \
-        train \
-        --data input/parquet_file.pq \
-        --out_pkl dataset/gbt_big.pkl
-    """
 }
 
 /*
