@@ -7,6 +7,32 @@ import pytorch_lightning as pl
 from torch.optim import Adam
 
 
+
+def transform_mw(mw):
+    """
+    Transform molecular weight to a suitable range for training.
+    This is a simple linear transformation to scale the values.
+    """
+    return ( (1 / (1 + torch.exp(-mw))) - 0.5)
+
+
+def sigmoid_fn(z):
+    return 1/(1 + torch.exp(-z))
+
+
+class FocalLoss(nn.Module):
+    def __init__(self, gamma=2.0, alpha=0.25):
+        super().__init__()
+        self.gamma = gamma
+        self.alpha = alpha
+
+    def forward(self, input, target):
+        bce_loss = F.binary_cross_entropy_with_logits(input, target, reduction='none')
+        pt = torch.exp(-bce_loss)
+        focal_loss = self.alpha * (1 - pt) ** self.gamma * bce_loss
+        return focal_loss.mean()
+
+
 class LargeMolecularVAE(nn.Module):
     def __init__(self, input_dim, latent_dim=512, hidden_dims=[2048, 1024, 512]):
         super().__init__()
@@ -66,7 +92,8 @@ class DELVAEFP(pl.LightningModule):
     def __init__(self, 
                  latent_dim=512,
                  classifier_dims=[512, 256], 
-                 learning_rate=1e-4):
+                 learning_rate=1e-6,
+                 beta=1e-2):
         super().__init__()
         self.save_hyperparameters()
         
@@ -97,6 +124,7 @@ class DELVAEFP(pl.LightningModule):
         
         self.classifier = nn.Sequential(*classifier_layers)
         self.learning_rate = learning_rate
+        self.beta = beta  # Beta factor for KL divergence
 
         # save hyper-parameters to self.hparamsm auto-logged by wandb
         self.save_hyperparameters()
@@ -116,6 +144,12 @@ class DELVAEFP(pl.LightningModule):
         return concatenated_fps
         
     def forward(self, batch):
+        # transform molecular weight
+        batch['mw'] = transform_mw(batch['mw'])
+        
+        # transform alogp
+        batch['alogp'] = sigmoid_fn(batch['alogp'])
+        
         # Concatenate all fingerprints
         concatenated_fps = self._concatenate_fingerprints(batch)
         
@@ -145,8 +179,7 @@ class DELVAEFP(pl.LightningModule):
         bce_loss = F.binary_cross_entropy(y_hat, y.float().view(-1, 1))
         
         # Total loss is a combination of reconstruction, KL, and classification losses
-        beta = 0.1  # Beta factor for KL divergence (adjust as needed)
-        total_loss = bce_loss + (recon_loss + beta * kl_loss) / len(y)
+        total_loss = bce_loss + (recon_loss + self.beta * kl_loss) / len(y)
 
         # Calculate metrics 
         preds = (y_hat > 0.5).float()
@@ -165,8 +198,7 @@ class DELVAEFP(pl.LightningModule):
         y_hat, recon_loss, kl_loss = self(batch)
         
         bce_loss = F.binary_cross_entropy(y_hat, y.float().view(-1, 1))
-        beta = 0.1
-        total_loss = bce_loss + (recon_loss + beta * kl_loss) / len(y)
+        total_loss = bce_loss + (recon_loss + self.beta * kl_loss) / len(y)
         
         # Calculate metrics
         preds = (y_hat > 0.5).float()

@@ -4,6 +4,37 @@ nextflow.enable.dsl=2
 
 
 /*
+train and validate delvaeformer model
+*/
+process train_valid_delvaeformer {
+
+    label 'lightning'
+
+    input:
+        tuple val(cluster_id),
+              file("input/dataset.pt")
+        val wandb_key
+
+    script:
+    """
+    CACHEBUST=0
+
+    export TORCH_HOME=${torch_cache_dir}
+    
+    export PYTHONPATH="${projectDir}/src"
+
+    wandb login ${wandb_key}
+
+    train_valid_delvaeformer.py \
+        input/dataset.pt \
+        ${cluster_id} \
+        ${params.max_epochs} \
+    """
+
+}
+
+
+/*
 train and validate delvae model
 */
 process train_valid_delvae {
@@ -17,7 +48,7 @@ process train_valid_delvae {
 
     script:
     """
-    CACHEBUST=42
+    CACHEBUST=0
 
     export TORCH_HOME=${torch_cache_dir}
     
@@ -48,7 +79,7 @@ process train_valid_delvaefp {
 
     script:
     """
-    CACHEBUST=42
+    CACHEBUST=0
 
     export TORCH_HOME=${torch_cache_dir}
     
@@ -79,7 +110,7 @@ process train_valid_delformer {
 
     script:
     """
-    CACHEBUST=42
+    CACHEBUST=0
 
     export TORCH_HOME=${torch_cache_dir}
     
@@ -91,6 +122,49 @@ process train_valid_delformer {
         input/dataset.pt \
         ${cluster_id} \
         ${params.max_epochs} \
+    """
+
+}
+
+
+/*
+fit delvae model
+*/
+process fit_delvaeformer {
+
+    label 'lightning'
+
+    publishDir "${out_dir}",
+                pattern: 'models/*.ckpt',
+                mode: 'copy'
+
+    input:
+        path "input/dataset.pt"
+        val wandb_key
+
+    output:
+        path "models/delvaeformer.ckpt"
+
+    script:
+    """
+    CACHEBUST=0
+
+    export TORCH_HOME=${torch_cache_dir}
+    
+    export PYTHONPATH="${projectDir}/src"
+
+    mkdir -p models
+
+    wandb login ${wandb_key}
+
+    fit_delvaeformer.py \
+        input/dataset.pt \
+        models/delvaeformer.ckpt \
+        ${params.max_epochs}
+
+    # TMP: this is a hack to save the model in the correct location
+    #      see main.nf for details
+    #cp models/delvaeformer.ckpt "${out_dir}/${params.model_ckpt_suffix_delvaeformer}"
     """
 
 }
@@ -116,7 +190,7 @@ process fit_delvae {
 
     script:
     """
-    CACHEBUST=42
+    CACHEBUST=0
 
     export TORCH_HOME=${torch_cache_dir}
     
@@ -159,7 +233,7 @@ process fit_delvaefp {
 
     script:
     """
-    CACHEBUST=42
+    CACHEBUST=0
 
     export TORCH_HOME=${torch_cache_dir}
     
@@ -202,7 +276,7 @@ process fit_delformer {
 
     script:
     """
-    CACHEBUST=42
+    CACHEBUST=0
 
     export TORCH_HOME=${torch_cache_dir}
     
@@ -226,6 +300,37 @@ process fit_delformer {
 
 
 /*
+run inference with DELVAEFormer model
+*/
+process inference_delvaeformer {
+
+    label 'lightning'
+
+    input:
+        path "input/dataset.pt"
+        path "input/model.ckpt"
+
+    output:
+        path "inference_results.tsv"
+
+    script:
+    """
+    CACHEBUST=0
+    
+    export TORCH_HOME=${torch_cache_dir}
+    
+    export PYTHONPATH="${projectDir}/src"
+
+    inference_delvaeformer.py \
+        input/dataset.pt \
+        input/model.ckpt \
+        inference_results.tsv
+    """
+
+}
+
+
+/*
 run inference with DELVAE model
 */
 process inference_delvae {
@@ -241,7 +346,7 @@ process inference_delvae {
 
     script:
     """
-    CACHEBUST=42
+    CACHEBUST=0
     
     export TORCH_HOME=${torch_cache_dir}
     
@@ -272,7 +377,7 @@ process inference_delvaefp {
 
     script:
     """
-    CACHEBUST=42
+    CACHEBUST=0
     
     export TORCH_HOME=${torch_cache_dir}
     
@@ -303,7 +408,7 @@ process inference_delformer {
 
     script:
     """
-    CACHEBUST=42
+    CACHEBUST=0
     
     export TORCH_HOME=${torch_cache_dir}
     

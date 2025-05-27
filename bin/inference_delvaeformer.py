@@ -6,8 +6,8 @@ import pytorch_lightning as pl
 
 import sys
 
-from delvae.model import DELVAE
-from delvae.dataloader import create_inference_dataloader
+from delvaeformer.model import DELVAEFormer
+from delvaeformer.dataloader import create_inference_dataloader
 
 
 def flatten_predictions(predictions, random_ids, cluster_ids):
@@ -44,7 +44,7 @@ def main():
     dataloader = create_inference_dataloader(dataset, batch_size=128)
     
     # Load the model
-    model = DELVAE.load_from_checkpoint(model_ckpt)
+    model = DELVAEFormer.load_from_checkpoint(model_ckpt)
 
     # Initialize the trainer
     trainer = pl.Trainer(

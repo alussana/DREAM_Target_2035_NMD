@@ -7,8 +7,8 @@ import wandb
 
 import sys
 
-from delformer.model import DELFORMER
-from delformer.dataloader import create_train_dataloader
+from delvaeformer.model import DELVAEFormer
+from delvaeformer.dataloader import create_train_dataloader
 
 
 def main():
@@ -20,7 +20,7 @@ def main():
     torch.set_float32_matmul_precision('medium')
 
     # initialise the wandb logger and name your wandb project
-    wandb_logger = WandbLogger(project='nonsense-mediated-decay', name=f'delformer')
+    wandb_logger = WandbLogger(project='nonsense-mediated-decay', name=f'delvaeformer')
 
     # Load the custom Pytorch dataset (weights_only=False as the source is trusted)  
     dataset = torch.load(dataset_pt, weights_only=False)
@@ -29,10 +29,7 @@ def main():
     dataloader = create_train_dataloader(dataset, batch_size=128, pin_memory=False)
     
     # Initialize the model
-    model = DELFORMER(
-        classifier_dims=[512, 256],
-        learning_rate=1e-5
-    )  
+    model = DELVAEFormer()  
 
     # Initialize the trainer
     trainer = pl.Trainer(
@@ -47,7 +44,7 @@ def main():
     wandb.finish()
 
     # Save the model state_dict
-    #torch.save(model.state_dict(), 'delformer_model.pth')
+    #torch.save(model.state_dict(), 'delvaeformer_model.pth')
 
     # Save the model checkpoint
     trainer.save_checkpoint(model_ckpt)

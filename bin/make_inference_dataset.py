@@ -4,7 +4,7 @@ import sys
 import pandas as pd
 import numpy as np
 import torch
-from delvae.dataset import DELInferenceDataset
+from delvaeformer.dataset import DELInferenceDataset
 
 
 def read_parquet_file(file_path, columns=None, nrows=None):
