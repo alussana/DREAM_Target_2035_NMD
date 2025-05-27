@@ -60,9 +60,9 @@ class DELVAEFormer(pl.LightningModule):
     
     def __init__(
         self,
-        learning_rate=1e-3,
+        learning_rate=3e-3,
         weight_decay=1e-4,
-        pos_weight=10.0,  # Adjust based on your exact class ratio
+        pos_weight=10.0, 
         dropout=0.3,
         fingerprint_hidden_dim=512,
         fingerprint_output_dim=128,
@@ -291,7 +291,7 @@ class DELVAEFormer(pl.LightningModule):
 if __name__ == "__main__":
     # Initialize model
     model = DELVAEFormer(
-        learning_rate=1e-3,
+        learning_rate=1e-4,
         pos_weight=10.0, 
         dropout=0.3,
         use_properties=True  # Set to False in order not to use MW and ALogP

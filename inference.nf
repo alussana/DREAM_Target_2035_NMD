@@ -1,0 +1,75 @@
+#!/usr/bin/env nextflow
+
+nextflow.enable.dsl=2
+
+include { publish; publish as pub_delvaeformer } from './modules/utils'
+include { split } from './modules/utils'
+include { concatenate } from './modules/utils'
+
+include { assign_inference_clusters } from './modules/dataset'
+include { viz_inference_clusters } from './modules/dataset'
+include { make_inference_deldataset } from './modules/dataset'
+
+include { inference_delvaeformer } from './modules/model_runs'
+
+include { sel_n_v1 } from './modules/sel_n'
+
+
+workflow STEP_1_TEST_DATASET {
+
+    main:
+        // TMP: for now we are using locally stored data
+        dataset_pq = Channel.fromPath("${step_1_test_pq}")
+
+        // assign molecules to clusters based on molecular similarity
+        clustered_pq = assign_inference_clusters( dataset_pq )
+
+        // visualize the clusters assigned by assign_clusters()
+        viz_inference_clusters( clustered_pq )
+
+        // make Pytorch dataset
+        dataset_pt = make_inference_deldataset( clustered_pq )
+
+    emit:
+        dataset_pt
+
+}
+
+
+workflow STEP_1_PREDICT {
+
+    main:
+        // prepare the test dataset
+        dataset_pt = STEP_1_TEST_DATASET()
+
+        // run inference of DELVAEFormer model
+        predictions_delvaeformer = inference_delvaeformer( dataset_pt, 
+                                                           "${out_dir}/${params.model_ckpt_suffix_delvaeformer}" )
+
+        // publish the results
+        pub_delvaeformer( predictions_delvaeformer, "inference/step_1/DELVAEFormer/inference_results.tsv" )
+
+        // select top hits
+        top_hits_v1 = sel_n_v1( predictions_delvaeformer )
+        
+}
+
+
+workflow PUBLISH_CONFIG {
+
+    main:
+        config_ch = Channel.fromPath("${projectDir}/nextflow.config")
+        val_ch = Channel.of('workflow/nextflow.config')
+        
+        publish( config_ch, val_ch )
+
+}
+
+
+workflow {
+
+    STEP_1_PREDICT()
+
+    PUBLISH_CONFIG()
+
+}

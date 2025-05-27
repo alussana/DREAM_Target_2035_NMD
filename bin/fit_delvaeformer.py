@@ -26,7 +26,7 @@ def main():
     dataset = torch.load(dataset_pt, weights_only=False)
     
     # Create DataLoaders with validation cluster = val_cluster
-    dataloader = create_train_dataloader(dataset, batch_size=128, pin_memory=False)
+    dataloader = create_train_dataloader(dataset, batch_size=256, pin_memory=False)
     
     # Initialize the model
     model = DELVAEFormer()  
@@ -41,7 +41,7 @@ def main():
     # Train the model
     trainer.fit(model, dataloader)
 
-    wandb.finish()
+    #wandb.finish()
 
     # Save the model state_dict
     #torch.save(model.state_dict(), 'delvaeformer_model.pth')

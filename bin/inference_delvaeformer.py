@@ -41,7 +41,7 @@ def main():
     dataset = torch.load(dataset_pt, weights_only=False)
     
     # Create DataLoader
-    dataloader = create_inference_dataloader(dataset, batch_size=128)
+    dataloader = create_inference_dataloader(dataset, batch_size=256)
     
     # Load the model
     model = DELVAEFormer.load_from_checkpoint(model_ckpt)

@@ -36,8 +36,18 @@ Data for model training and for inference need to be added manually at the locat
 
 ## Run the workflow
 
+Build the models:
+
 ```bash
-nextflow run main.nf -resume -c nextflow.config -with-dag misc/flowchart.svg
+nextflow run training.nf -resume -c nextflow.config -with-dag misc/flowchart_training.svg
 ```
 
-![flowchart](misc/flowchart.svg)
+![flowchart](misc/flowchart_training.svg)
+
+Perform inference and hit selection:
+
+```bash
+nextflow run inference.nf -resume -c nextflow.config -with-dag misc/flowchart_inference.svg
+```
+
+![flowchart](misc/flowchart_inference.svg)
