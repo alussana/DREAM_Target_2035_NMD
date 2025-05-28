@@ -2,7 +2,7 @@
 
 nextflow.enable.dsl=2
 
-include { publish; publish as pub_delvaeformer } from './modules/utils'
+include { publish; publish as pub_delvaeformer; publish as pub_wellnitz } from './modules/utils'
 include { split } from './modules/utils'
 include { concatenate } from './modules/utils'
 include { read_wandb_key } from './modules/utils'
@@ -14,13 +14,12 @@ include { assign_inference_clusters } from './modules/dataset'
 include { viz_inference_clusters } from './modules/dataset'
 include { make_inference_deldataset } from './modules/dataset'
 
-include { train_wellnitz_2024 } from './modules/dataset'
-include { predict_wellnitz_2024 } from './modules/dataset'
-include { validate_wellnitz_2024 } from './modules/dataset'
-
 include { train_valid_delvaeformer } from './modules/model_runs'
+include { train_valid_wellnitz_2024 } from './modules/model_runs'
 include { fit_delvaeformer } from './modules/model_runs'
+include { fit_wellnitz_2024 } from './modules/model_runs'
 include { inference_delvaeformer } from './modules/model_runs'
+include { inference_wellnitz_2024 } from './modules/model_runs'
 
 workflow STEP_1_TRAIN_DATASET {
 
@@ -60,6 +59,9 @@ workflow STEP_1_CV {
         // run cross validation of DELVAEFormer model
         train_valid_delvaeformer = train_valid_delvaeformer( cv_input_ch, wandb_key )
 
+        // run cross validation of Wellnitz model
+        train_valid_wellnitz_2024( cv_input_ch, wandb_key )
+
 }
 
 
@@ -73,8 +75,12 @@ workflow STEP_1_FULL_TRAINING {
         // run full training of DELVAEFormer model
         delvaeformer = fit_delvaeformer( dataset_pt, wandb_key )
         
+        // run full training of Wellnitz model
+        wellnitz = fit_wellnitz_2024( dataset_pt, wandb_key )
+
     emit:
         delvaeformer
+        wellnitz
 
 }
 
@@ -105,16 +111,22 @@ workflow STEP_1_INFERENCE {
     take:
         dataset_pt
         delvaeformer
+        wellnitz
 
     main:
         // run inference of DELVAEFormer model
         predictions_delvaeformer = inference_delvaeformer( dataset_pt, delvaeformer )
 
+        // run inference of Wellnitz model
+        predictions_wellnitz = inference_wellnitz_2024( dataset_pt, delformer )
+
         // publish the results
         pub_delvaeformer( predictions_delvaeformer, "inference/step_1/DELVAEFormer/inference_results.tsv" )
+        pub_wellnitz( predictions_wellnitz, "inference/step_1/Wellnitz_2024/inference_results.tsv" )
 
     emit:
         predictions_delvaeformer
+        predict_wellnitz
 
 }
 

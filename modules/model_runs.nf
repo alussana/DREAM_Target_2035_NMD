@@ -21,7 +21,7 @@ process train_valid_delvaeformer {
 
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     wandb login ${wandb_key}
 
@@ -58,7 +58,7 @@ process fit_delvaeformer {
 
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     mkdir -p models
 
@@ -97,7 +97,7 @@ process inference_delvaeformer {
     
     export TORCH_HOME=${torch_cache_dir}
     
-    export PYTHONPATH="${projectDir}/src"
+    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
 
     inference_delvaeformer.py \
         input/dataset.pt \

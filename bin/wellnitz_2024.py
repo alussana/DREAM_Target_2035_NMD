@@ -4,7 +4,7 @@
 Most of this code code comes from https://github.com/jimmyjbling/SGC-DEL-ML-WDR91.
 Modifications:
 - Added the `screen_fingerprints` method to the Model class
-- Added the prdedict, train, validate, and main functions (WIP)
+- Added the prdedict, train, validate, cv, and main functions (WIP)
 
 For convenience, this script only works with the GBT-Big model, which uses three
 predictors: FCFP6, binary FCFP6, and ATOMPAIR. Thus, the parquet files
@@ -19,7 +19,7 @@ from copy import deepcopy
 from functools import partial
 from time import time
 import sys
-from typing import Dict, Union, Optional
+from typing import Dict, Union, Optional, List, Callable
 import pickle
 
 import numpy as np
@@ -40,6 +40,9 @@ from sklearn.metrics import precision_score, recall_score, roc_auc_score, balanc
 from sklearn.model_selection import StratifiedGroupKFold, StratifiedShuffleSplit
 from tqdm import tqdm
 import matplotlib.pyplot as plt
+import wandb
+from wandb.integration.lightgbm import wandb_callback, log_summary
+import torch
 
 
 # Some quick helper func to make things easier
@@ -232,7 +235,7 @@ class Model:
             train_data: Dict[str, Union[npt.NDArray, str]],
             binary_labels: Union[npt.NDArray, str],
             clusters: Optional[Union[npt.NDArray, str]] = None,
-            ensemble: int = 1
+            ensemble: int = 1,
     ):
         """
         Fit the model
@@ -505,8 +508,8 @@ def train(data_path, out_pkl):
     a GBT-Big model.
 
     Arguments:
-    - data_path: path to parquet file with training data (mandatory columns:
-        LABEL, FCFP6, ATOMPAIR; optional column: CLUSTER_ID)
+    - data_path: path to pytorch dataset with training data (mandatory columns:
+        LABEL, FCFP6, ATOMPAIR, CLUSTER_ID)
     - out_pkl: path to output trained model pickle file
 
     Details:
@@ -514,25 +517,19 @@ def train(data_path, out_pkl):
     stratified by cluster, but in practice the original code doesn't do that.
     So, as of now, CLUSTER_ID has NO effect.
     """
-    columns = ["LABEL", "FCFP6", "ATOMPAIR"]
-    schema = pl.read_parquet_schema(data_path)
-    if "CLUSTER_ID" in schema:
-        columns.append("CLUSTER_ID")
-    df = pl.read_parquet(data_path, columns=columns)
+    dataset = torch.load(data_path, weights_only=False)
+
     # Convert to a 2d array
-    fcfp6 = np.stack(df["FCFP6"])
+    fcfp6 = np.stack(dataset.FCFP6)
     bfcfp6 = (fcfp6 > 0).astype(np.int32)
-    atompair = np.stack(df["ATOMPAIR"])
+    atompair = np.stack(dataset.ATOMPAIR)
     train_data = {
         "2048-bFCFP6": bfcfp6,
         "2048-FCFP6": fcfp6,
         "Atom Pair FP": atompair,
     }
-    binary_labels = df["LABEL"].to_numpy()
-    if "CLUSTER_ID" in schema:
-        clusters = df["CLUSTER_ID"].to_numpy()
-    else:
-        clusters = None
+    binary_labels = np.array(dataset.y, dtype=bool)
+    clusters = np.array(dataset.CLUSTER_ID)
 
     m = Model()
     m.fit(
@@ -546,7 +543,90 @@ def train(data_path, out_pkl):
         pickle.dump(m, f)
 
 
-def predict(model_path, data_path, out_pkl):
+def train_valid(data_path, val_cluster):
+    """
+    Runs training and validation for the GBT-Big model. The model is tested on
+    the specified val_cluster and trained on the others. Results are sent
+    to wandb.
+
+    Arguments:
+    - data_path: path to pytorch dataset with training data (mandatory fields:
+        LABEL, FCFP6, ATOMPAIR, CLUSTER_ID)
+    - val_cluster: cluster ID to be held out for validation
+
+    """
+    # Get indices for training and validation based on CLUSTER_ID
+    val_cluster = int(val_cluster)
+    dataset = torch.load(data_path, weights_only=False)
+    train_mask = dataset.CLUSTER_ID != val_cluster
+    test_mask = dataset.CLUSTER_ID == val_cluster
+
+    # Convert to a 2d array
+    fcfp6 = np.stack(dataset.FCFP6[train_mask])
+    bfcfp6 = (fcfp6 > 0).astype(np.int32)
+    atompair = np.stack(dataset.ATOMPAIR[train_mask])
+    train_data = {
+        "2048-bFCFP6": bfcfp6,
+        "2048-FCFP6": fcfp6,
+        "Atom Pair FP": atompair,
+    }
+    binary_labels_train = np.array(dataset.y[train_mask], dtype=bool)
+
+    m = Model()
+    m.fit(
+        train_data = train_data,
+        binary_labels = binary_labels_train,
+        clusters = None,
+        ensemble = 5,
+    )
+
+    fcfp6 = np.stack(dataset.FCFP6[test_mask])
+    bfcfp6 = (fcfp6 > 0).astype(np.int32)
+    atompair = np.stack(dataset.ATOMPAIR[test_mask])
+    test_data = [
+        bfcfp6,
+        fcfp6,
+        atompair,
+    ]
+    y_test = np.array(dataset.y[test_mask], dtype=bool)
+
+    preds = m.screen_fingerprints(test_data)[0]
+    discrete_preds = (preds > 0.3).astype(int)
+
+    # manual wandb
+    wandb_run = wandb.init(entity = 'nonsense-mediated-decay', project='nonsense-mediated-decay', name = f"Wellnitz_cv_{val_cluster}")
+
+    log_dict = {
+        "ppv": precision_score(y_test, discrete_preds),
+        "recall": recall_score(y_test, discrete_preds),
+        "auc_roc": roc_auc_score(y_test, preds),
+        "ba": balanced_accuracy_score(y_test, discrete_preds),
+        "auc_pr": average_precision_score(y_test, preds),
+        "p_ppv": plate_ppv(y_test, preds, top_n=128),
+        # "dp_ppv": diverse_plate_ppv(y_test, preds, clusters=clusters[test_idx].tolist()),
+    }
+    log_dict["val_confusion_matrix"] = wandb.plot.confusion_matrix(
+        y_true=y_test,
+        preds=discrete_preds,
+        class_names=["Negative", "Positive"]
+    )
+    log_dict["val_roc_curve"] = wandb.plot.roc_curve(
+        y_test,
+        np.vstack((1-preds, preds)).T, # Use the (N, 2) or (N,) array of probabilities
+        labels=["Negative", "Positive"]
+    )
+    log_dict["val_pr_curve"] = wandb.plot.pr_curve(
+        y_test,
+        np.vstack((1-preds, preds)).T, # Use the (N, 2) or (N,) array of probabilities
+        labels=["Negative", "Positive"]
+    )
+
+    wandb_run.log(log_dict)
+
+    wandb_run.finish()
+
+
+def predict(model_path, data_path, out_tsv):
     """
     Uses the GTB-Big pre-trained model to predict binding probabilities in a
     FP data set. Creates a new parquet file identical to the input data, except that
@@ -559,11 +639,12 @@ def predict(model_path, data_path, out_pkl):
     """
     with open(model_path, "rb") as f:
         model = pickle.load(f)
-    data = pl.read_parquet(data_path, columns=["FCFP6", "ATOMPAIR"])
+    dataset = torch.load(data_path, weights_only=False)
 
-    fcfp6 = np.stack(data["FCFP6"])
+    # Convert to a 2d array
+    fcfp6 = np.stack(dataset.FCFP6)
     bfcfp6 = (fcfp6 > 0).astype(np.int32)
-    atompair = np.stack(data["ATOMPAIR"])
+    atompair = np.stack(dataset.ATOMPAIR)
 
     # Convert to a list of lists, making sure the order of the features is correct
     # We can check with model._fp_func and for GBT-Big the features are bFCFP6,
@@ -575,8 +656,12 @@ def predict(model_path, data_path, out_pkl):
     ]
 
     train_pred = model.screen_fingerprints(fps)[0]
-    with open(out_pkl, "wb") as f:
-        pickle.dump(train_pred, f)
+    df = pl.DataFrame({
+        "TARGET_ID": np.stack(dataest.TARGET_ID),
+        "Prediction": train_pred,
+        "CLUSTER_ID": np.stack(dataset.CLUSTER_ID)
+    })
+    df.write_csv(out_tsv, separator="\t")
 
 
 def validate(data_path, out_png, pred_column = "WELLNITZ_2024_PRED"):
@@ -612,14 +697,19 @@ def main():
     
     # Subparser for the "train" command
     train_parser = subparsers.add_parser('train', help='Train a model')
-    train_parser.add_argument('--data', type=str, required=True, help='Path to the data file (parquet with columns FCFP6, ATOMPAIR, LABEL, and (optionally) CLUSTER_ID)')
+    train_parser.add_argument('--data', type=str, required=True, help='Path to pytorch dataset (with fields FCFP6, ATOMPAIR, CLUSTER_ID, and y)')
     train_parser.add_argument('--out_pkl', type=str, required=True, help='Path to the output file containing the pickled trained model')
+    
+    # Subparser for the "train_valid" command
+    train_valid_parser = subparsers.add_parser('train_valid', help='Train on (k-1) clusters and validate on kth cluster')
+    train_valid_parser.add_argument('--data', type=str, required=True, help='Path to the data file (parquet with columns FCFP6, ATOMPAIR, CLUSTER_ID, and y)')
+    train_valid_parser.add_argument('--val_cluster', type=int, required=True, help='Cluster id used for validation')
     
     # Subparser for the "predict" command
     predict_parser = subparsers.add_parser('predict', help='Make predictions with a trained model')
     predict_parser.add_argument('--model', type=str, required=True, help='Path to the model file')
-    predict_parser.add_argument('--data', type=str, required=True, help='Path to the data file (parquet with columns FCFP6 and ATOMPAIR)')
-    predict_parser.add_argument('--out_pkl', type=str, required=True, help='Path to the output file (pickle with a np.array with the predicted scores for the given data)')
+    predict_parser.add_argument('--data', type=str, required=True, help='Path to the data file (torch dataset with fields FCFP6, ATOMPAIR, and TARGET_ID)')
+    predict_parser.add_argument('--out_tsv', type=str, required=True, help='Path to the output TSV file')
     
     # Subparser for the "validate" command
     validate_parser = subparsers.add_parser('validate', help='Validate a prediction')
@@ -636,12 +726,18 @@ def main():
         out_pkl = args.out_pkl
         print(f"Training the GBT-Big model on data from {data_path}")
         train(data_path, out_pkl)
+    elif args.command == 'train_valid':
+        print("Training and validating the model...")
+        data_path = args.data
+        val_cluster = args.val_cluster
+        train_valid(data_path, val_cluster)
+        # Add your validation logic here
     elif args.command == 'predict':
         model_path = args.model
         data_path = args.data
-        out_pkl = args.out_pkl
+        out_tsv = args.out_tsv
         print(f"Predicting with model from {model_path} on data from {data_path}")
-        predict(model_path, data_path, out_pq)
+        predict(model_path, data_path, out_tsv)
     elif args.command == 'validate':
         print("Validating the model...")
         data_path = args.data
