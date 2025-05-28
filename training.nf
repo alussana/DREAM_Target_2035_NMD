@@ -20,6 +20,9 @@ include { fit_delvaeformer } from './modules/model_runs'
 include { fit_wellnitz_2024 } from './modules/model_runs'
 include { inference_delvaeformer } from './modules/model_runs'
 include { inference_wellnitz_2024 } from './modules/model_runs'
+include { predict_wellnitz_2024 } from './modules/model_runs'
+include { validate_wellnitz_2024 } from './modules/model_runs'
+
 
 workflow STEP_1_TRAIN_DATASET {
 
@@ -131,18 +134,6 @@ workflow STEP_1_INFERENCE {
 }
 
 
-workflow STEP_1_WELLNITZ_TRAIN_DATASET {
-
-    main:
-        train_dataset = STEP_1_TRAIN_DATASET()
-
-        wellnitz_model = train_wellnitz_2024(train_dataset.clustered_pq)
-
-    emit:
-        wellnitz_model
-}
-
-
 workflow STEP_1_PREDICT_WELLNITZ_TRAIN_DATASET {
 
     main:
@@ -152,21 +143,6 @@ workflow STEP_1_PREDICT_WELLNITZ_TRAIN_DATASET {
 
         dataset_with_wellnitz_pred_pq = predict_wellnitz_2024( pretrained_model, dataset_pq )
         dataset_with_wellnitz_pred_png = validate_wellnitz_2024( dataset_with_wellnitz_pred_pq )
-
-    emit:
-        dataset_with_wellnitz_pred_pq
-
-}
-
-
-workflow STEP_1_PREDICT_WELLNITZ_TEST_DATASET {
-
-    main:
-        // TMP: for now we are using a locally stored dataset
-        dataset_pq = Channel.fromPath("${step_1_test_pq}")
-        pretrained_model = Channel.fromPath("${wellnitz_gbt_big_model}")
-
-        dataset_with_wellnitz_pred_pq = predict_wellnitz_2024( pretrained_model, dataset_pq )
 
     emit:
         dataset_with_wellnitz_pred_pq
@@ -187,7 +163,7 @@ workflow STEP_1 {
         STEP_1_CV( train_dataset.dataset_pt, wandb_key )
 
         // perform full training on the training dataset with available models
-        models = STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
+        //models = STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
 
         // TMP: because of weird Nextflow issues we run inference as a separate
         //      intependent workflow; see STEP_1_PREDICT()
@@ -199,28 +175,6 @@ workflow STEP_1 {
         predictions = STEP_1_INFERENCE( test_dataset.dataset_pt,
                                         models.delvaeformer )*/
 
-}
-
-
-workflow STEP_1_PREDICT {
-
-    // TMP: because of weird Nextflow issues we run inference in a separate,
-    //      intependent workflow; see STEP_1_INFERENCE() for the better way
-
-    main:
-        // prepare the test dataset
-        dataset_pt = STEP_1_TEST_DATASET()
-
-        // run inference of DELVAEFormer model
-        predictions_delvaeformer = inference_delvaeformer( dataset_pt, 
-                                                           "${out_dir}/${params.model_ckpt_suffix_delvae}" )
-
-        // publish the results
-        pub_delvaeformer( predictions_delvaeformer, "inference/step_1/DELVAEFormer/inference_results.tsv" )
-
-    emit:
-        predictions_delvaeformer
-        
 }
 
 

@@ -247,7 +247,11 @@ process make_deldataset {
     """
     mkdir -p dataset/step_1
 
-    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
+    if [ -z "\${PYTHONPATH:-}" ]; then \\
+        export PYTHONPATH="${projectDir}/src"; \\
+    else \\
+        export PYTHONPATH="${projectDir}/src:\$PYTHONPATH"; \\
+    fi
 
     make_dataset.py \
         input/parquet_file.pq \
@@ -296,7 +300,11 @@ process make_inference_deldataset {
     """
     mkdir -p dataset/step_1
 
-    export PYTHONPATH="${projectDir}/src:$PYTHONPATH"
+    if [ -z "\${PYTHONPATH:-}" ]; then \\
+        export PYTHONPATH="${projectDir}/src"; \\
+    else \\
+        export PYTHONPATH="${projectDir}/src:\$PYTHONPATH"; \\
+    fi
 
     make_inference_dataset.py \
         input/parquet_file.pq \

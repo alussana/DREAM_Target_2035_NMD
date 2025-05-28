@@ -36,6 +36,21 @@ workflow STEP_1_TEST_DATASET {
 }
 
 
+workflow STEP_1_PREDICT_WELLNITZ_TEST_DATASET {
+
+    main:
+        // TMP: for now we are using a locally stored dataset
+        dataset_pq = Channel.fromPath("${step_1_test_pq}")
+        pretrained_model = Channel.fromPath("${wellnitz_gbt_big_model}")
+
+        dataset_with_wellnitz_pred_pq = predict_wellnitz_2024( pretrained_model, dataset_pq )
+
+    emit:
+        dataset_with_wellnitz_pred_pq
+
+}
+
+
 workflow STEP_1_PREDICT {
 
     main:
@@ -67,6 +82,8 @@ workflow PUBLISH_CONFIG {
 
 
 workflow {
+
+    STEP_1_PREDICT_WELLNITZ_TEST_DATASET()
 
     STEP_1_PREDICT()
 

@@ -20,3 +20,5 @@ RUN pip3 install tqdm==4.67.1
 RUN pip3 install pyarrow==20.0.0
 RUN pip3 install dask==2025.4.1
 RUN pip3 install umap-learn==0.5.7
+RUN pip3 install wandb==0.19.11
+RUN pip3 install polars==1.30.0
