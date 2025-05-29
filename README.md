@@ -32,7 +32,15 @@ mv misc/nextflow-local.config nextflow.config -b
 
 ## Dataset
 
+
+### Challenge step 1
+
 Data for model training and for inference need to be added manually at the locations specified in `${env.step_1_train_pq}` and `${env.step_1_test_pq}`. These files can be downloaded from [Aircheck](https://aircheck.ai/datasets) and [Synapse](https://www.synapse.org/Synapse:syn66351346), respectively.
+
+
+### Challenge step 2
+
+Training data is the same as step 1. Test data should be download from [Synapse](https://www.synapse.org/Synapse:syn66736802) and saved at `${env.step_2_test_pq}`
 
 ## Run the workflow
 
