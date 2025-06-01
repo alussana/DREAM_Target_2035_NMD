@@ -657,7 +657,7 @@ def predict(model_path, data_path, out_tsv):
 
     train_pred = model.screen_fingerprints(fps)[0]
     df = pl.DataFrame({
-        "TARGET_ID": np.stack(dataest.TARGET_ID),
+        "RandomID": np.stack(dataset.RandomID),
         "Prediction": train_pred,
         "CLUSTER_ID": np.stack(dataset.CLUSTER_ID)
     })
@@ -708,7 +708,7 @@ def main():
     # Subparser for the "predict" command
     predict_parser = subparsers.add_parser('predict', help='Make predictions with a trained model')
     predict_parser.add_argument('--model', type=str, required=True, help='Path to the model file')
-    predict_parser.add_argument('--data', type=str, required=True, help='Path to the data file (torch dataset with fields FCFP6, ATOMPAIR, and TARGET_ID)')
+    predict_parser.add_argument('--data', type=str, required=True, help='Path to the data file (torch dataset with fields FCFP6, ATOMPAIR, and RandomID)')
     predict_parser.add_argument('--out_tsv', type=str, required=True, help='Path to the output TSV file')
     
     # Subparser for the "validate" command
