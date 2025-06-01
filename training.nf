@@ -121,7 +121,7 @@ workflow STEP_1_INFERENCE {
         predictions_delvaeformer = inference_delvaeformer( dataset_pt, delvaeformer )
 
         // run inference of Wellnitz model
-        predictions_wellnitz = inference_wellnitz_2024( dataset_pt, delformer )
+        predictions_wellnitz = inference_wellnitz_2024( dataset_pt, wellnitz )
 
         // publish the results
         pub_delvaeformer( predictions_delvaeformer, "inference/step_1/DELVAEFormer/inference_results.tsv" )
