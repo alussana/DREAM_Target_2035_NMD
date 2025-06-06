@@ -312,3 +312,35 @@ process make_inference_deldataset {
     """
 
 }
+
+/*
+Create a pseudo-DEL dataset with the 14 known compounds. We compute the
+same fingerprints that are in the training and inference DEL datasets,
+so that we can see how our models fare.
+*/
+process make_known_ligands_deldataset {
+
+    memory '2 GB'
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/step_1/*.pt',
+                mode: 'copy'
+
+    input:
+        path 'input/known_ligands.csv'
+
+    output:
+        path 'dataset/step_1/DELDataset_known_ligands.pt'
+
+    script:
+    """
+    mkdir -p dataset/step_1
+
+    export PYTHONPATH=${projectDir}/src:\${PYTHONPATH-}
+
+    make_known_ligands_dataset.py \
+        input/known_ligands.csv \
+        dataset/step_1/DELDataset_known_ligands.pt
+    """
+
+}
