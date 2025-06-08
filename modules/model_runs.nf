@@ -78,10 +78,6 @@ Run inference with Wellnitz model
 */
 process inference_wellnitz_2024 {
 
-    publishDir "${out_dir}",
-                pattern: 'models/*.tsv',
-                mode: 'copy'
-
     input:
         path "input/dataset.pt"
         path "input/model.pkl"
@@ -91,11 +87,7 @@ process inference_wellnitz_2024 {
 
     script:
     """
-    if [ -z "\${PYTHONPATH:-}" ]; then \\
-        export PYTHONPATH="${projectDir}/src"; \\
-    else \\
-        export PYTHONPATH="${projectDir}/src:\$PYTHONPATH"; \\
-    fi
+    export PYTHONPATH="${projectDir}/src:\${PYTHONPATH-}"
 
     wellnitz_2024.py predict \
         --data input/dataset.pt \
@@ -144,9 +136,6 @@ process predict_wellnitz_2024 {
 process validate_wellnitz_2024 {
     memory '64 GB'
     cpus 1
-
-    publishDir "${out_dir}",
-                mode: 'copy'
 
     input:
         path 'input/parquet_file.pq'

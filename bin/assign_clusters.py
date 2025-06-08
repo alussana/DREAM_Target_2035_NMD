@@ -8,6 +8,7 @@ from rdkit.ML.Cluster import Butina
 from sklearn.cluster import MiniBatchKMeans, DBSCAN
 import multiprocessing
 from functools import partial
+import pickle
 
 
 def read_parquet_file(file_path, columns=None, nrows=None):
@@ -113,6 +114,7 @@ def parallel_tanimoto_clustering(fp_array, cutoff=0.2, similarity_threshold=0.6,
     
     # Cluster only molecules that have significant similarities
     clusters = Butina.ClusterData(dists, num_mols, cutoff, isDistData=True)
+    centroids = [cluster[0] for cluster in clusters]
     
     # Convert clustering results to array of cluster IDs
     cluster_assignments = np.zeros(num_mols, dtype=np.int32) - 1  # -1 for unclustered molecules
@@ -127,7 +129,7 @@ def parallel_tanimoto_clustering(fp_array, cutoff=0.2, similarity_threshold=0.6,
             cluster_assignments[i] = next_cluster_id
             next_cluster_id += 1
     
-    return cluster_assignments
+    return (cluster_assignments, centroids)
 
 
 def kmeans_clustering(fp_array, n_clusters=1000, batch_size=1000, random_state=42):
@@ -140,8 +142,9 @@ def kmeans_clustering(fp_array, n_clusters=1000, batch_size=1000, random_state=4
         random_state=random_state,
         verbose=1
     )
-    cluster_assignments = kmeans.fit_predict(fp_array)
-    return cluster_assignments
+    cluster_fit = kmeans.fit(fp_array)
+    cluster_assignments = cluster_fit.predict(fp_array)
+    return (cluster_assignments, cluster_fit.cluster_centers_)
 
 
 """
@@ -151,6 +154,7 @@ cutoff = 0.4
 method = "kmeans"
 n_clusters = 30
 out_pq = "dataset/train_clustered.pq"
+out_centroids = "dataset/train_centroids.pkl"
 """
 
 def main():
@@ -161,6 +165,7 @@ def main():
     method = sys.argv[4]
     n_clusters = int(sys.argv[5])
     out_pq = sys.argv[6]
+    out_centroids = sys.argv[7]
     
     # Load fingerprints
     df = read_parquet_file(input_pq, columns=[fp_col])
@@ -168,9 +173,9 @@ def main():
     
     # Choose clustering method
     if method == "kmeans":
-        cluster_id = kmeans_clustering(fp_array, n_clusters=n_clusters)
+        cluster_id, centroid = kmeans_clustering(fp_array, n_clusters=n_clusters)
     elif method == "tanimoto":
-        cluster_id = parallel_tanimoto_clustering(fp_array, cutoff=cutoff)
+        cluster_id, centroid = parallel_tanimoto_clustering(fp_array, cutoff=cutoff)
     else:
         print(f"Unknown method: {method}; method must be 'kmeans' or 'tanimoto'")
         sys.exit(1)
@@ -188,6 +193,10 @@ def main():
         engine="pyarrow",
         compression="snappy"
     )
+
+    # Write cluster centroids (coordinates for kmeans, points for tanimoto)
+    with open(out_centroids, "wb") as f:
+        pickle.dump(centroid, f)
 
 
 if __name__ == "__main__":

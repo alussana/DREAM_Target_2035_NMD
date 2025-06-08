@@ -54,7 +54,10 @@ process assign_clusters {
         path 'input/parquet_file.pq'
 
     output:
-        path 'dataset/step_1/train_clustered.pq'
+        tuple (
+            path('dataset/step_1/train_clustered.pq'),
+            path('dataset/step_1/train_centroids.pkl')
+        )
 
     script:
     """
@@ -69,6 +72,7 @@ process assign_clusters {
         ${params.train_data_clustering_method} \
         ${params.k_means_n_clusters} \
         dataset/step_1/train_clustered.pq \
+        dataset/step_1/train_centroids.pkl
     """
 
 }
@@ -314,33 +318,96 @@ process make_inference_deldataset {
 }
 
 /*
-Create a pseudo-DEL dataset with the 14 known compounds. We compute the
+Create a parquet dataset with the 14 known compounds. We compute the
 same fingerprints that are in the training and inference DEL datasets,
 so that we can see how our models fare.
 */
-process make_known_ligands_deldataset {
+process make_known_ligands_parquet {
 
     memory '2 GB'
 
     publishDir "${out_dir}",
-                pattern: 'dataset/step_1/*.pt',
+                pattern: 'dataset/known_ligands/*.pq',
                 mode: 'copy'
 
     input:
         path 'input/known_ligands.csv'
 
     output:
-        path 'dataset/step_1/DELDataset_known_ligands.pt'
+        path 'dataset/known_ligands/known_ligands.pq'
 
     script:
     """
-    mkdir -p dataset/step_1
+    mkdir -p dataset/known_ligands
 
     export PYTHONPATH=${projectDir}/src:\${PYTHONPATH-}
 
-    make_known_ligands_dataset.py \
+    make_known_ligands_parquet.py \
         input/known_ligands.csv \
-        dataset/step_1/DELDataset_known_ligands.pt
+        dataset/known_ligands/known_ligands.pq
     """
 
 }
+
+
+/* Assign molecules from a parquet file to the clusters specified by
+a centroids file. */
+process assign_to_existing_clusters {
+
+    memory '64 GB'
+    cpus "${params.num_workers}"
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/known_ligands/*.pq',
+                mode: 'copy'
+
+    input:
+        path 'input/parquet_file.pq'
+        path 'input/centroids.pkl'
+
+    output:
+        path 'dataset/known_ligands/train_clustered.pq'
+
+    script:
+    """
+    mkdir -p dataset/known_ligands
+
+    assign_to_existing_clusters.py \
+        input/parquet_file.pq \
+        input/centroids.pkl \
+        ${params.mol_fp_for_distance} \
+        ${params.butina_cutoff} \
+        ${params.train_data_clustering_method} \
+        dataset/known_ligands/train_clustered.pq \
+    """
+
+}
+
+/* Create pytorch DEL dataset for known ligands */
+process make_known_ligands_deldataset {
+
+    memory '64 GB'
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/known_ligands/*.pt',
+                mode: 'copy'
+
+    input:
+        path 'input/parquet_file.pq'
+
+    output:
+        path 'dataset/known_ligands/DELDataset_known_ligands.pt'
+
+    script:
+    """
+    mkdir -p dataset/known_ligands
+
+    export PYTHONPATH="${projectDir}/src:\${PYTHONPATH-}"
+
+    make_inference_dataset.py \
+        input/parquet_file.pq \
+        dataset/known_ligands/DELDataset_known_ligands.pt
+    """
+
+}
+
