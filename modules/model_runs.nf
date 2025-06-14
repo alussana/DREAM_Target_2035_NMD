@@ -203,6 +203,41 @@ process train_valid_delvaeformer {
 
 
 /*
+train and validate hipredelformer model
+*/
+process train_valid_hipredelformer {
+
+    label 'lightning'
+
+    input:
+        tuple val(cluster_id),
+              file("input/dataset.pt")
+        val wandb_key
+
+    script:
+    """
+    CACHEBUST=0
+
+    export TORCH_HOME=${torch_cache_dir}
+
+    if [ -z "\${PYTHONPATH:-}" ]; then \\
+        export PYTHONPATH="${projectDir}/src"; \\
+    else \\
+        export PYTHONPATH="${projectDir}/src:\$PYTHONPATH"; \\
+    fi
+
+    wandb login ${wandb_key}
+
+    train_valid_hipredelformer.py \
+        input/dataset.pt \
+        ${cluster_id} \
+        ${params.max_epochs} \
+    """
+
+}
+
+
+/*
 fit delvaeformer model
 */
 process fit_delvaeformer {

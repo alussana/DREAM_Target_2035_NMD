@@ -15,6 +15,7 @@ include { viz_inference_clusters } from './modules/dataset'
 include { make_inference_deldataset } from './modules/dataset'
 
 include { train_valid_delvaeformer } from './modules/model_runs'
+include { train_valid_hipredelformer } from './modules/model_runs'
 include { train_valid_wellnitz_2024 } from './modules/model_runs'
 include { fit_delvaeformer } from './modules/model_runs'
 include { fit_wellnitz_2024 } from './modules/model_runs'
@@ -61,6 +62,9 @@ workflow STEP_1_CV {
 
         // run cross validation of DELVAEFormer model
         train_valid_delvaeformer = train_valid_delvaeformer( cv_input_ch, wandb_key )
+
+        // run cross validation of HiPreDELFormer model
+        train_valid_hipredelformer = train_valid_hipredelformer( cv_input_ch, wandb_key )
 
         // run cross validation of Wellnitz model
         train_valid_wellnitz_2024( cv_input_ch, wandb_key )
