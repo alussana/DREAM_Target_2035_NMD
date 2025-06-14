@@ -54,7 +54,10 @@ process assign_clusters {
         path 'input/parquet_file.pq'
 
     output:
-        path 'dataset/step_1/train_clustered.pq'
+        tuple (
+            path('dataset/step_1/train_clustered.pq'),
+            path('dataset/step_1/train_centroids.pkl')
+        )
 
     script:
     """
@@ -69,6 +72,7 @@ process assign_clusters {
         ${params.train_data_clustering_method} \
         ${params.k_means_n_clusters} \
         dataset/step_1/train_clustered.pq \
+        dataset/step_1/train_centroids.pkl
     """
 
 }
@@ -314,61 +318,96 @@ process make_inference_deldataset {
 }
 
 /*
-Use the pre-trained model described in Wellnitz et al. 2024 to predict the
-binding probabilities. The input parquet should contain columns corresponding
-to the FP used in the GBT-Big model: FCFP6 and ATOMPAIR.
-
-Refs:
-- https://chemrxiv.org/engage/chemrxiv/article-details/670840a551558a15efbab1ff
-- https://github.com/jimmyjbling/SGC-DEL-ML-WDR91
+Create a parquet dataset with the 14 known compounds. We compute the
+same fingerprints that are in the training and inference DEL datasets,
+so that we can see how our models fare.
 */
-process predict_wellnitz_2024 {
-    memory '64 GB'
-    cpus 1
+process make_known_ligands_parquet {
+
+    memory '2 GB'
 
     publishDir "${out_dir}",
+                pattern: 'dataset/known_ligands/*.pq',
                 mode: 'copy'
 
     input:
-        path 'input/gbt_big.pkl'
-        path 'input/parquet_file.pq'
+        path 'input/known_ligands.csv'
 
     output:
-        path 'dataset/train_with_wellnitz_pred.pq'
+        path 'dataset/known_ligands/known_ligands.pq'
 
     script:
     """
-    mkdir -p dataset
+    mkdir -p dataset/known_ligands
 
-    wellnitz_2024.py \
-        predict \
-        --model input/gbt_big.pkl \
-        --data input/parquet_file.pq \
-        --out_pkl dataset/wellnitz_pred.pkl
+    export PYTHONPATH=${projectDir}/src:\${PYTHONPATH-}
+
+    make_known_ligands_parquet.py \
+        input/known_ligands.csv \
+        dataset/known_ligands/known_ligands.pq
     """
+
 }
 
-process validate_wellnitz_2024 {
+
+/* Assign molecules from a parquet file to the clusters specified by
+a centroids file. */
+process assign_to_existing_clusters {
+
     memory '64 GB'
-    cpus 1
+    cpus "${params.num_workers}"
 
     publishDir "${out_dir}",
+                pattern: 'dataset/known_ligands/*.pq',
+                mode: 'copy'
+
+    input:
+        path 'input/parquet_file.pq'
+        path 'input/centroids.pkl'
+
+    output:
+        path 'dataset/known_ligands/train_clustered.pq'
+
+    script:
+    """
+    mkdir -p dataset/known_ligands
+
+    assign_to_existing_clusters.py \
+        input/parquet_file.pq \
+        input/centroids.pkl \
+        ${params.mol_fp_for_distance} \
+        ${params.butina_cutoff} \
+        ${params.train_data_clustering_method} \
+        dataset/known_ligands/train_clustered.pq \
+    """
+
+}
+
+/* Create pytorch DEL dataset for known ligands */
+process make_known_ligands_deldataset {
+
+    memory '64 GB'
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/known_ligands/*.pt',
                 mode: 'copy'
 
     input:
         path 'input/parquet_file.pq'
 
     output:
-        path 'dataset/train_with_wellnitz_auc.png'
+        path 'dataset/known_ligands/DELDataset_known_ligands.pt'
 
     script:
     """
-    mkdir -p dataset
+    mkdir -p dataset/known_ligands
 
-    wellnitz_2024.py \
-        validate \
-        --data input/parquet_file.pq \
-        --pred_column "WELLNITZ_2024_PRED" \
-        --out_png dataset/train_with_wellnitz_auc.png
+    export PYTHONPATH="${projectDir}/src:\${PYTHONPATH-}"
+
+    make_inference_dataset.py \
+        input/parquet_file.pq \
+        dataset/known_ligands/DELDataset_known_ligands.pt
     """
+
 }
+

@@ -13,6 +13,9 @@ include { make_deldataset } from './modules/dataset'
 include { assign_inference_clusters } from './modules/dataset'
 include { viz_inference_clusters } from './modules/dataset'
 include { make_inference_deldataset } from './modules/dataset'
+include { make_known_ligands_parquet } from './modules/dataset'
+include { assign_to_existing_clusters } from './modules/dataset'
+include { make_known_ligands_deldataset } from './modules/dataset'
 
 include { train_valid_delvaeformer } from './modules/model_runs'
 include { train_valid_hipredelformer } from './modules/model_runs'
@@ -32,16 +35,16 @@ workflow STEP_1_TRAIN_DATASET {
         dataset_pq = Channel.fromPath("${step_1_train_pq}")
 
         // assign molecules to clusters based on molecular similarity
-        clustered_pq = assign_clusters( dataset_pq )
+        clusters = assign_clusters( dataset_pq )
 
         // visualize the clusters assigned by assign_clusters()
-        viz_clusters( clustered_pq )
+        viz_clusters( clusters.map { it -> it[0] } )
 
         // make Pytorch dataset
-        dataset_pt = make_deldataset( clustered_pq )
+        dataset_pt = make_deldataset( clusters.map { it -> it[0] } )
 
     emit:
-        clustered_pq
+        clusters
         dataset_pt
 
 }
@@ -125,7 +128,7 @@ workflow STEP_1_INFERENCE {
         predictions_delvaeformer = inference_delvaeformer( dataset_pt, delvaeformer )
 
         // run inference of Wellnitz model
-        predictions_wellnitz = inference_wellnitz_2024( dataset_pt, delformer )
+        predictions_wellnitz = inference_wellnitz_2024( dataset_pt, wellnitz )
 
         // publish the results
         pub_delvaeformer( predictions_delvaeformer, "inference/step_1/DELVAEFormer/inference_results.tsv" )
@@ -133,7 +136,7 @@ workflow STEP_1_INFERENCE {
 
     emit:
         predictions_delvaeformer
-        predict_wellnitz
+        predictions_wellnitz
 
 }
 
@@ -154,6 +157,56 @@ workflow STEP_1_PREDICT_WELLNITZ_TRAIN_DATASET {
 }
 
 
+workflow STEP_1_KNOWN_LIGANDS_DATASET {
+
+    take:
+        centroids
+
+    main:
+        // TMP: for now we are using locally stored data
+        dataset_csv = Channel.fromPath("${step_1_known_ligands_csv}")
+
+        dataset_pq = make_known_ligands_parquet( dataset_csv )
+
+        // assign molecules to clusters based on molecular similarity
+        clustered_pq = assign_to_existing_clusters( dataset_pq, centroids )
+
+        // sample size (n=14) is too small for visualization so we omit it
+
+        // make Pytorch dataset
+        dataset_pt = make_known_ligands_deldataset( clustered_pq )
+
+    emit:
+        dataset_pt
+
+}
+
+
+workflow STEP_1_KNOWN_LIGANDS_INFERENCE {
+
+    take:
+        dataset_pt
+        delvaeformer
+        wellnitz
+
+    main:
+        // run inference of DELVAEFormer model
+        predictions_delvaeformer = inference_delvaeformer( dataset_pt, delvaeformer )
+
+        // run inference of Wellnitz model
+        predictions_wellnitz = inference_wellnitz_2024( dataset_pt, wellnitz )
+
+        // publish the results
+        pub_delvaeformer( predictions_delvaeformer, "inference/known_ligands/DELVAEFormer/inference_results.tsv" )
+        pub_wellnitz( predictions_wellnitz, "inference/known_ligands/Wellnitz_2024/inference_results.tsv" )
+
+    emit:
+        predictions_delvaeformer
+        predictions_wellnitz
+
+}
+
+
 workflow STEP_1 {
 
     take:
@@ -167,7 +220,7 @@ workflow STEP_1 {
         STEP_1_CV( train_dataset.dataset_pt, wandb_key )
 
         // perform full training on the training dataset with available models
-        //models = STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
+        models = STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
 
         // TMP: because of weird Nextflow issues we run inference as a separate
         //      intependent workflow; see STEP_1_PREDICT()
@@ -178,6 +231,12 @@ workflow STEP_1 {
         // perform inference on the test dataset with available models
         predictions = STEP_1_INFERENCE( test_dataset.dataset_pt,
                                         models.delvaeformer )*/
+
+        known_ligands_dataset = STEP_1_KNOWN_LIGANDS_DATASET( train_dataset.clusters.map { it -> it[1] } )
+
+        known_ligands_predictions = STEP_1_KNOWN_LIGANDS_INFERENCE( known_ligands_dataset.dataset_pt,
+                                                                    models.delvaeformer,
+                                                                    models.wellnitz )
 
 }
 
