@@ -14,6 +14,8 @@ include { inference_delvaeformer } from './modules/model_runs'
 
 include { sel_n_v1 } from './modules/sel_n'
 
+include { smiles2sdf } from './modules/smiles_methods.nf'
+include { gnina } from './modules/smiles_methods.nf'
 
 workflow STEP_1_TEST_DATASET {
 
@@ -67,6 +69,21 @@ workflow STEP_1_PREDICT {
         // select top hits
         top_hits_v1 = sel_n_v1( predictions_delvaeformer )
         
+}
+
+
+workflow STEP_2 {
+
+    main:
+        dataset_smiles = Channel.fromPath("${step_1_known_ligands_csv}")
+            .splitCsv(header: ["smiles", "ID"], skip: 1)
+            .map { it -> it.smiles }
+            .collectFile(newLine: true)
+
+        dataset_sdf = smiles2sdf(dataset_smiles)
+
+        gnina_known_ligands = gnina("${receptor_pdb}", dataset_sdf)
+
 }
 
 
