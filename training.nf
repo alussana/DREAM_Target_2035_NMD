@@ -21,6 +21,7 @@ include { train_valid_delvaeformer } from './modules/model_runs'
 include { train_valid_hipredelformer } from './modules/model_runs'
 include { train_valid_wellnitz_2024 } from './modules/model_runs'
 include { fit_delvaeformer } from './modules/model_runs'
+//include { fit_hipredelformer } from './modules/model_runs'
 include { fit_wellnitz_2024 } from './modules/model_runs'
 include { inference_delvaeformer } from './modules/model_runs'
 include { inference_wellnitz_2024 } from './modules/model_runs'
@@ -70,7 +71,7 @@ workflow STEP_1_CV {
         train_valid_hipredelformer = train_valid_hipredelformer( cv_input_ch, wandb_key )
 
         // run cross validation of Wellnitz model
-        train_valid_wellnitz_2024( cv_input_ch, wandb_key )
+        //TMPcomment train_valid_wellnitz_2024( cv_input_ch, wandb_key )
 
 }
 
@@ -84,12 +85,16 @@ workflow STEP_1_FULL_TRAINING {
     main:
         // run full training of DELVAEFormer model
         delvaeformer = fit_delvaeformer( dataset_pt, wandb_key )
-        
+
+        // run full training of HiPreDELFormer model
+        //hipredelformer = fit_hipredelformer( dataset_pt, wandb_key )
+
         // run full training of Wellnitz model
         wellnitz = fit_wellnitz_2024( dataset_pt, wandb_key )
 
     emit:
         delvaeformer
+        //hipredelformer
         wellnitz
 
 }

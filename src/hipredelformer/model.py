@@ -8,6 +8,7 @@ from torch.optim import AdamW
 from torch.optim.lr_scheduler import OneCycleLR
 import torchmetrics
 from typing import Dict, Any, Optional, Tuple
+from sklearn.metrics import roc_auc_score, precision_recall_curve, auc
 import numpy as np
     
 
@@ -172,6 +173,10 @@ class HiPreDELFormer(pl.LightningModule):
         
         # For precision at different thresholds
         self.precision_at_thresholds = torchmetrics.PrecisionRecallCurve(task="binary")
+
+        # Metrics storage
+        self.training_step_outputs = []
+        self.validation_step_outputs = []
         
     def _binarize_fingerprints(self, fingerprints: torch.Tensor) -> torch.Tensor:
         """Convert count-based fingerprints to binary"""
@@ -226,11 +231,17 @@ class HiPreDELFormer(pl.LightningModule):
         self.train_auroc(probs, labels.int())
         
         # Logging
-        self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True)
-        self.log('train_precision', self.train_precision, on_epoch=True, prog_bar=True)
-        self.log('train_recall', self.train_recall, on_epoch=True)
-        self.log('train_f1', self.train_f1, on_epoch=True)
-        self.log('train_auroc', self.train_auroc, on_epoch=True, prog_bar=True)
+        self.log('train_loss', loss, on_step=True, prog_bar=True)
+        self.log('train_precision', self.train_precision, prog_bar=True)
+        self.log('train_recall', self.train_recall)
+        self.log('train_f1', self.train_f1)
+        self.log('train_roc_auc', self.train_auroc, prog_bar=True)
+
+        self.training_step_outputs.append({
+            'loss': loss.detach(),
+            'probs': probs.detach().cpu(),
+            'targets': labels.detach().cpu()
+        })
         
         return loss
     
@@ -254,13 +265,34 @@ class HiPreDELFormer(pl.LightningModule):
         self.precision_at_thresholds(probs, labels.int())
         
         # Logging
-        self.log('val_loss', loss, on_epoch=True, prog_bar=True)
-        self.log('val_precision', self.val_precision, on_epoch=True, prog_bar=True)
-        self.log('val_recall', self.val_recall, on_epoch=True)
-        self.log('val_f1', self.val_f1, on_epoch=True)
-        self.log('val_auroc', self.val_auroc, on_epoch=True, prog_bar=True)
+        self.log('val_loss', loss, prog_bar=True)
+        self.log('val_precision', self.val_precision, prog_bar=True)
+        self.log('val_recall', self.val_recall)
+        self.log('val_f1', self.val_f1)
+        self.log('val_roc_auc', self.val_auroc, prog_bar=True)
+
+        self.validation_step_outputs.append({
+            'loss': loss.detach(),
+            'probs': probs.detach().cpu(),
+            'targets': labels.detach().cpu()
+        })
         
         return loss
+    
+    def on_train_epoch_end(self):
+        if len(self.training_step_outputs) > 0:
+            all_probs = torch.cat([x['probs'] for x in self.training_step_outputs])
+            all_targets = torch.cat([x['targets'] for x in self.training_step_outputs])
+            
+            if len(torch.unique(all_targets)) > 1:  # Check if both classes present
+                auc_score = roc_auc_score(all_targets.numpy(), all_probs.numpy())
+                precision, recall, _ = precision_recall_curve(all_targets.numpy(), all_probs.numpy())
+                pr_auc = auc(recall, precision)
+                
+                self.log('train_roc_auc', auc_score)
+                self.log('train_pr_auc', pr_auc)
+        
+        self.training_step_outputs.clear()
     
     def on_validation_epoch_end(self):
         """Calculate precision at high thresholds for model selection"""
@@ -273,9 +305,22 @@ class HiPreDELFormer(pl.LightningModule):
         
         self.log('precision_at_high_threshold', precision_at_threshold, prog_bar=True)
         self.log('recall_at_high_threshold', recall_at_threshold)
-        
+
+        if len(self.validation_step_outputs) > 0:
+            all_probs = torch.cat([x['probs'] for x in self.validation_step_outputs])
+            all_targets = torch.cat([x['targets'] for x in self.validation_step_outputs])
+            
+            if len(torch.unique(all_targets)) > 1:  # Check if both classes present
+                auc_score = roc_auc_score(all_targets.numpy(), all_probs.numpy())
+                precision, recall, _ = precision_recall_curve(all_targets.numpy(), all_probs.numpy())
+                pr_auc = auc(recall, precision)
+                
+                self.log('val_roc_auc', auc_score)
+                self.log('val_pr_auc', pr_auc)
+              
         # Reset the metric
         self.precision_at_thresholds.reset()
+        self.validation_step_outputs.clear()
     
     def predict_step(self, batch: Dict[str, torch.Tensor], batch_idx: int) -> Dict[str, torch.Tensor]:
         """Prediction with high precision threshold"""
@@ -474,4 +519,3 @@ if __name__ == "__main__":
     #     top_k=500
     # )
     
-    print("Model definition complete. Ready for training!")

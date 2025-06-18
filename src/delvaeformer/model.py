@@ -4,6 +4,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import pytorch_lightning as pl
+import torchmetrics
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from sklearn.metrics import roc_auc_score, precision_recall_curve, auc
@@ -69,7 +70,8 @@ class DELVAEFormer(pl.LightningModule):
         use_properties=True,
         focal_loss_alpha=0.25,
         focal_loss_gamma=2.0,
-        label_smoothing=0.05
+        label_smoothing=0.05,
+        precision_threshold=0.8,
     ):
         super().__init__()
         self.save_hyperparameters()
@@ -128,6 +130,9 @@ class DELVAEFormer(pl.LightningModule):
         self.focal_loss_alpha = focal_loss_alpha
         self.focal_loss_gamma = focal_loss_gamma
         self.label_smoothing = label_smoothing
+
+        # For precision at different thresholds
+        self.precision_at_thresholds = torchmetrics.PrecisionRecallCurve(task="binary")
         
         # Metrics storage
         self.training_step_outputs = []
@@ -218,7 +223,10 @@ class DELVAEFormer(pl.LightningModule):
         probs = torch.sigmoid(logits)
         preds = (probs > 0.5).float()
         acc = (preds == targets).float().mean()
-        
+
+        # Store predictions for precision-recall curve
+        self.precision_at_thresholds(probs, targets.int())
+
         self.log('val_loss', loss, prog_bar=True)
         self.log('val_acc', acc, prog_bar=True)
         
@@ -240,12 +248,22 @@ class DELVAEFormer(pl.LightningModule):
                 precision, recall, _ = precision_recall_curve(all_targets.numpy(), all_probs.numpy())
                 pr_auc = auc(recall, precision)
                 
-                self.log('train_auc', auc_score)
+                self.log('train_roc_auc', auc_score)
                 self.log('train_pr_auc', pr_auc)
         
         self.training_step_outputs.clear()
     
     def on_validation_epoch_end(self):
+        precision, recall, thresholds = self.precision_at_thresholds.compute()
+
+        # Find precision at our target threshold
+        threshold_idx = torch.argmin(torch.abs(thresholds - self.hparams.precision_threshold))
+        precision_at_threshold = precision[threshold_idx]
+        recall_at_threshold = recall[threshold_idx]
+        
+        self.log('precision_at_high_threshold', precision_at_threshold, prog_bar=True)
+        self.log('recall_at_high_threshold', recall_at_threshold)
+
         if len(self.validation_step_outputs) > 0:
             all_probs = torch.cat([x['probs'] for x in self.validation_step_outputs])
             all_targets = torch.cat([x['targets'] for x in self.validation_step_outputs])
@@ -255,7 +273,7 @@ class DELVAEFormer(pl.LightningModule):
                 precision, recall, _ = precision_recall_curve(all_targets.numpy(), all_probs.numpy())
                 pr_auc = auc(recall, precision)
                 
-                self.log('val_auc', auc_score)
+                self.log('val_roc_auc', auc_score)
                 self.log('val_pr_auc', pr_auc)
         
         self.validation_step_outputs.clear()

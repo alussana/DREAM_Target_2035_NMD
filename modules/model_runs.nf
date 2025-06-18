@@ -42,6 +42,9 @@ fit wellnitz 2024 model
 */
 process fit_wellnitz_2024 {
 
+    memory '64 GB'
+    cpus 8
+
     publishDir "${out_dir}",
                 pattern: 'models/*.pkl',
                 mode: 'copy'

@@ -96,7 +96,8 @@ def main():
     model.eval()
     y_test = []
     preds = []
-    predictions = trainer.predict(model, dataloaders=val_loader)["probabilities"]
+    raw_predictions = trainer.predict(model, dataloaders=val_loader)
+    predictions = [batch_pred['probabilities'] for batch_pred in raw_predictions]
     
     # Extract labels from dataloader batches
     labels = []
