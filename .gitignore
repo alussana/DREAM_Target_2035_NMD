@@ -8,7 +8,7 @@
 bin/*_template.py
 misc/*flowchart.svg.*
 env/*sif
-data/
+data/*parquet
 dataset/
 workflow/
 wandb.key
