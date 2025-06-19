@@ -192,6 +192,40 @@ process train_valid_delvaeformer {
 
 
 /*
+train and validate delvaeformer model
+*/
+process strat_train_valid_delvaeformer {
+
+    label 'lightning'
+
+    input:
+        tuple val(fold_id),
+              file("input/dataset.pt")
+        val wandb_key
+
+    script:
+    """
+    CACHEBUST=0
+
+    export TORCH_HOME=${torch_cache_dir}
+
+    if [ -z "\${PYTHONPATH:-}" ]; then \\
+        export PYTHONPATH="${projectDir}/src"; \\
+    else \\
+        export PYTHONPATH="${projectDir}/src:\$PYTHONPATH"; \\
+    fi
+
+    wandb login ${wandb_key}
+
+    strat_train_valid_delvaeformer.py \
+        input/dataset.pt \
+        ${fold_id} \
+        ${params.max_epochs} \
+    """
+}
+
+
+/*
 train and validate hipredelformer model
 */
 process train_valid_hipredelformer {
@@ -220,6 +254,40 @@ process train_valid_hipredelformer {
     train_valid_hipredelformer.py \
         input/dataset.pt \
         ${cluster_id} \
+        ${params.max_epochs} \
+    """
+}
+
+
+/*
+train and validate hipredelformer model
+*/
+process strat_train_valid_hipredelformer {
+
+    label 'lightning'
+
+    input:
+        tuple val(fold_id),
+              file("input/dataset.pt")
+        val wandb_key
+
+    script:
+    """
+    CACHEBUST=0
+
+    export TORCH_HOME=${torch_cache_dir}
+
+    if [ -z "\${PYTHONPATH:-}" ]; then \\
+        export PYTHONPATH="${projectDir}/src"; \\
+    else \\
+        export PYTHONPATH="${projectDir}/src:\$PYTHONPATH"; \\
+    fi
+
+    wandb login ${wandb_key}
+
+    strat_train_valid_hipredelformer.py \
+        input/dataset.pt \
+        ${fold_id} \
         ${params.max_epochs} \
     """
 }

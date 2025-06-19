@@ -21,7 +21,7 @@ include { inference_delvaeformer } from './modules/model_runs'
 include { inference_hipredelformer } from './modules/model_runs'
 
 include { sel_n_delvaeformer_step_1 } from './modules/sel_n'
-include { sel_n_hipredelformer_step_1 } from './modules/sel_n'
+include { sel_n_hipredelformer_step_2 } from './modules/sel_n'
 
 include { smiles2sdf } from './modules/smiles_methods.nf'
 include { gnina } from './modules/smiles_methods.nf'
@@ -217,6 +217,9 @@ workflow STEP_2_PREDICT {
         
         // publish the results 
         pub_hipredelformer( predictions_hipredelformer, "inference/step_2/HiPreDELFormer/inference_results.tsv" )
+
+        // select top hits
+        top_hits_hipredelformer = sel_n_hipredelformer_step_2( predictions_hipredelformer )
 
 }
 

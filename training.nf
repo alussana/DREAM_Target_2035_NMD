@@ -16,10 +16,13 @@ include { make_inference_deldataset } from './modules/dataset'
 include { make_known_ligands_parquet } from './modules/dataset'
 include { assign_to_existing_clusters } from './modules/dataset'
 include { make_known_ligands_deldataset } from './modules/dataset'
+include { make_strat_deldataset } from './modules/dataset'
 
 include { train_valid_delvaeformer } from './modules/model_runs'
 include { train_valid_hipredelformer } from './modules/model_runs'
 include { train_valid_wellnitz_2024 } from './modules/model_runs'
+include { strat_train_valid_delvaeformer } from './modules/model_runs'
+include { strat_train_valid_hipredelformer } from './modules/model_runs'
 include { fit_delvaeformer } from './modules/model_runs'
 include { fit_hipredelformer } from './modules/model_runs'
 include { fit_wellnitz_2024 } from './modules/model_runs'
@@ -77,10 +80,14 @@ workflow STEP_1_CV {
 workflow STEP_2_CV {
 
     take:
+        clusters
         dataset_pt
         wandb_key
 
     main:
+        // make DELDataset for stratified K-Fold cross validation
+        strat_dataset_pt = make_strat_deldataset( clusters.map { it -> it[0] } )
+
         // list of cross validation folds: 1 to k
         partitions = Channel.from(0..params.k_fold-1)
 
@@ -89,6 +96,12 @@ workflow STEP_2_CV {
 
         // run cross validation of HiPreDELFormer model
         train_valid_hipredelformer = train_valid_hipredelformer( cv_input_ch, wandb_key )
+
+        // run stratified cross validation of HiPreDELFormer model
+        strat_train_valid_hipredelformer = strat_train_valid_hipredelformer( partitions.combine(strat_dataset_pt), wandb_key ) 
+
+        // run stratified cross validation of DELVAEFormer model
+        strat_train_valid_delvaeformer = strat_train_valid_delvaeformer( partitions.combine(strat_dataset_pt), wandb_key )
 
 }
 
@@ -297,21 +310,25 @@ workflow STEP_1 {
                                                                     models.wellnitz )
 
         train_dataset_pt = train_dataset.dataset_pt
+        clusters = train_dataset.clusters
 
     emit:
         train_dataset_pt
+        clusters
+
 }
 
 
 workflow STEP_2 {
 
     take:
+        clusters
         train_dataset_pt
         wandb_key
 
     main:
         // perform cross validation on the training dataset with available models
-        STEP_2_CV( train_dataset_pt, wandb_key )
+        STEP_2_CV( clusters, train_dataset_pt, wandb_key )
 
         // perform full training on the training dataset with available models
         models = STEP_2_FULL_TRAINING( train_dataset_pt, wandb_key )
@@ -345,7 +362,9 @@ workflow {
 
     step_1_out = STEP_1( wandb_key )
 
-    step_2_out = STEP_2( step_1_out.train_dataset_pt, wandb_key )
+    step_2_out = STEP_2( step_1_out.clusters,
+                         step_1_out.train_dataset_pt,
+                         wandb_key )
 
     PUBLISH_CONFIG()
 

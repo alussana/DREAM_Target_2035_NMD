@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 
+import torch
 from torch.utils.data import Dataset
+from sklearn.model_selection import StratifiedKFold
+from collections import defaultdict
 
 
 class DELDataset(Dataset):
@@ -75,6 +78,66 @@ class DELDataset(Dataset):
             self.ALOGP[idx],
             self.CLUSTER_ID[idx],
             self.y[idx],
+        )
+    
+
+class StratDELDataset(DELDataset):
+    def __init__(
+        self, ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON, 
+        ATOMPAIR, MW, ALOGP, CLUSTER_ID, y, val_fold=None
+    ):
+        super().__init__(
+            ECFP4, ECFP6, FCFP4, FCFP6, TOPTOR, MACCS, RDK, AVALON,
+            ATOMPAIR, MW, ALOGP, CLUSTER_ID, y
+        )
+
+        # Compute fold assignments
+        self.FOLD_ID = torch.empty_like(self.CLUSTER_ID, dtype=torch.long)
+        cluster_ids = self.CLUSTER_ID.numpy()
+        labels = self.y.numpy()
+
+        unique_clusters = sorted(set(cluster_ids))
+        num_folds = len(unique_clusters)
+
+        # Group indices by cluster
+        cluster_to_indices = defaultdict(list)
+        for i, cid in enumerate(cluster_ids):
+            cluster_to_indices[cid].append(i)
+
+        # For stratified splitting, we consider the cluster as a sample and y values as labels for stratification
+        cluster_labels = []
+        cluster_representatives = []
+        for cid in unique_clusters:
+            cluster_labels.append(labels[cluster_to_indices[cid][0]])  # take first sample's label
+            cluster_representatives.append(cid)
+
+        skf = StratifiedKFold(n_splits=num_folds, shuffle=True, random_state=42)
+
+        for fold, (_, val_cluster_indices) in enumerate(skf.split(cluster_representatives, cluster_labels)):
+            val_cluster_ids = [cluster_representatives[i] for i in val_cluster_indices]
+            for cid in val_cluster_ids:
+                for idx in cluster_to_indices[cid]:
+                    self.FOLD_ID[idx] = fold
+
+        self.val_fold = val_fold  # This can be used externally to filter validation samples
+
+    def __getitem__(self, idx):
+        # Include FOLD_ID in the output
+        return (
+            self.ECFP4[idx],
+            self.ECFP6[idx],
+            self.FCFP4[idx],
+            self.FCFP6[idx],
+            self.TOPTOR[idx],
+            self.MACCS[idx],
+            self.RDK[idx],
+            self.AVALON[idx],
+            self.ATOMPAIR[idx],
+            self.MW[idx],
+            self.ALOGP[idx],
+            self.CLUSTER_ID[idx],
+            self.y[idx],
+            self.FOLD_ID[idx],
         )
     
 

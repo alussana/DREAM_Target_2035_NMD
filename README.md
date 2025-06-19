@@ -59,3 +59,12 @@ nextflow run inference.nf -resume -c nextflow.config -with-dag misc/flowchart_in
 ```
 
 ![flowchart](misc/flowchart_inference.svg)
+
+
+## Results
+
+The submission files for the steps 1 and 2 of the Challenge are generated at:
+
+```bash
+${out_dir}/inference/step_<STEP_N>/sel_n/<MODEL_NAME>/TeamNonsenseMediatedDecay.csv
+```

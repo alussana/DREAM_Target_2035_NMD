@@ -282,6 +282,60 @@ TOPTOR
 MW
 ALOGP
 CLUSTER_ID
+FOLD_ID
+
+the Dataset is supposed to be used to create a PyTorch DataLoader for model
+training and evaluation.
+*/
+process make_strat_deldataset {
+
+    memory '64 GB'
+
+    publishDir "${out_dir}",
+                pattern: 'dataset/step_2/*.pt',
+                mode: 'copy'
+
+    input:
+        path 'input/parquet_file.pq'
+
+    output:
+        path 'dataset/step_2/StratDELDataset_train.pt'
+
+    script:
+    """
+    mkdir -p dataset/step_2
+
+    if [ -z "\${PYTHONPATH:-}" ]; then \\
+        export PYTHONPATH="${projectDir}/src"; \\
+    else \\
+        export PYTHONPATH="${projectDir}/src:\$PYTHONPATH"; \\
+    fi
+
+    make_strat_dataset.py \
+        input/parquet_file.pq \
+        dataset/step_2/StratDELDataset_train.pt
+    """
+
+}
+
+
+/*
+make a PyTorch Dataset from the clustered parquet file, containing the
+following attributes:
+
+LABEL
+ECFP4
+ECFP6
+FCFP4
+FCFP6
+MACCS
+RDK
+AVALON
+ATOMPAIR
+TOPTOR
+MW
+ALOGP
+CLUSTER_ID
 
 the Dataset is supposed to be used to create a PyTorch DataLoader for
 inference
