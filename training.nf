@@ -2,7 +2,7 @@
 
 nextflow.enable.dsl=2
 
-include { publish; publish as pub_delvaeformer; publish as pub_wellnitz } from './modules/utils'
+include { publish; publish as pub_delvaeformer; publish as publish_hipredelformer; publish as pub_wellnitz } from './modules/utils'
 include { split } from './modules/utils'
 include { concatenate } from './modules/utils'
 include { read_wandb_key } from './modules/utils'
@@ -21,9 +21,10 @@ include { train_valid_delvaeformer } from './modules/model_runs'
 include { train_valid_hipredelformer } from './modules/model_runs'
 include { train_valid_wellnitz_2024 } from './modules/model_runs'
 include { fit_delvaeformer } from './modules/model_runs'
-//include { fit_hipredelformer } from './modules/model_runs'
+include { fit_hipredelformer } from './modules/model_runs'
 include { fit_wellnitz_2024 } from './modules/model_runs'
 include { inference_delvaeformer } from './modules/model_runs'
+include { inference_hipredelformer } from './modules/model_runs'
 include { inference_wellnitz_2024 } from './modules/model_runs'
 include { predict_wellnitz_2024 } from './modules/model_runs'
 include { validate_wellnitz_2024 } from './modules/model_runs'
@@ -67,11 +68,27 @@ workflow STEP_1_CV {
         // run cross validation of DELVAEFormer model
         train_valid_delvaeformer = train_valid_delvaeformer( cv_input_ch, wandb_key )
 
+        // run cross validation of Wellnitz model
+        //train_valid_wellnitz_2024( cv_input_ch, wandb_key )  TMP: error on Codon HPC
+
+}
+
+
+workflow STEP_2_CV {
+
+    take:
+        dataset_pt
+        wandb_key
+
+    main:
+        // list of cross validation folds: 1 to k
+        partitions = Channel.from(0..params.k_fold-1)
+
+        // combine the Pytorch Dataset with the fold id
+        cv_input_ch = partitions.combine(dataset_pt)
+
         // run cross validation of HiPreDELFormer model
         train_valid_hipredelformer = train_valid_hipredelformer( cv_input_ch, wandb_key )
-
-        // run cross validation of Wellnitz model
-        //TMPcomment train_valid_wellnitz_2024( cv_input_ch, wandb_key )
 
 }
 
@@ -86,16 +103,28 @@ workflow STEP_1_FULL_TRAINING {
         // run full training of DELVAEFormer model
         delvaeformer = fit_delvaeformer( dataset_pt, wandb_key )
 
-        // run full training of HiPreDELFormer model
-        //hipredelformer = fit_hipredelformer( dataset_pt, wandb_key )
-
         // run full training of Wellnitz model
         wellnitz = fit_wellnitz_2024( dataset_pt, wandb_key )
 
     emit:
         delvaeformer
-        //hipredelformer
         wellnitz
+
+}
+
+
+workflow STEP_2_FULL_TRAINING {
+
+    take:
+        dataset_pt
+        wandb_key
+
+    main:
+        // run full training of HiPreDELFormer model
+        hipredelformer = fit_hipredelformer( dataset_pt, wandb_key )
+
+    emit:
+        hipredelformer
 
 }
 
@@ -121,7 +150,8 @@ workflow STEP_1_TEST_DATASET {
 }
 
 
-workflow STEP_1_INFERENCE {
+// not used in training.nf
+/*workflow STEP_1_INFERENCE {
 
     take:
         dataset_pt
@@ -143,7 +173,27 @@ workflow STEP_1_INFERENCE {
         predictions_delvaeformer
         predictions_wellnitz
 
-}
+}*/
+
+
+// not used in training.nf
+/*workflow STEP_2_INFERENCE {
+
+    take:
+        dataset_pt
+        hipredelformer
+
+    main:
+        // run inference of HiPreDELFormer model
+        predictions_hipredelformer = inference_hipredelformer( dataset_pt, hipredelformer )
+
+        // publish the results
+        publish_hipredelformer( predictions_hipredelformer, "inference/step_2/HiPreDELFormer/inference_results.tsv" )
+
+    emit:
+        predictions_hipredelformer
+
+}*/
 
 
 workflow STEP_1_PREDICT_WELLNITZ_TRAIN_DATASET {
@@ -228,20 +278,49 @@ workflow STEP_1 {
         models = STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
 
         // TMP: because of weird Nextflow issues we run inference as a separate
-        //      intependent workflow; see STEP_1_PREDICT()
-        
+        //      intependent workflow; see inference.nf
+        //
         // prepare the test dataset
-        /*test_dataset = STEP_1_TEST_DATASET()
-        
+        //test_dataset = STEP_1_TEST_DATASET()
+        //
         // perform inference on the test dataset with available models
-        predictions = STEP_1_INFERENCE( test_dataset.dataset_pt,
-                                        models.delvaeformer )*/
+        //predictions = STEP_1_INFERENCE( test_dataset.dataset_pt,
+        //                                models.delvaeformer )
 
         known_ligands_dataset = STEP_1_KNOWN_LIGANDS_DATASET( train_dataset.clusters.map { it -> it[1] } )
 
         known_ligands_predictions = STEP_1_KNOWN_LIGANDS_INFERENCE( known_ligands_dataset.dataset_pt,
                                                                     models.delvaeformer,
                                                                     models.wellnitz )
+
+        train_dataset_pt = train_dataset.dataset_pt
+
+    emit:
+        train_dataset_pt
+}
+
+
+workflow STEP_2 {
+
+    take:
+        train_dataset_pt
+        wandb_key
+
+    main:
+        // perform cross validation on the training dataset with available models
+        STEP_2_CV( train_dataset_pt, wandb_key )
+
+        // perform full training on the training dataset with available models
+        models = STEP_2_FULL_TRAINING( train_dataset_pt, wandb_key )
+
+        // TMP: because of weird Nextflow issues we run inference as a separate
+        //      intependent workflow; see inference.nf
+        //
+        // prepare the test dataset
+        //test_dataset = STEP_1_TEST_DATASET()
+        //
+        // perform inference on the test dataset with available models
+        //predictions = STEP_2_INFERENCE( test_dataset.dataset_pt, models.hipredelformer )
 
 }
 
@@ -261,7 +340,9 @@ workflow {
 
     wandb_key = read_wandb_key()
 
-    STEP_1( wandb_key )
+    step_1_out = STEP_1( wandb_key )
+
+    step_2_out = STEP_2( step_1_out.train_dataset_pt, wandb_key )
 
     PUBLISH_CONFIG()
 

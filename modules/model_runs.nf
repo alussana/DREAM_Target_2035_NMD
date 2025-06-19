@@ -72,7 +72,6 @@ process fit_wellnitz_2024 {
         --data input/dataset.pt \
         --out_pkl models/wellnitz_2024.pkl
     """
-
 }
 
 
@@ -97,7 +96,6 @@ process inference_wellnitz_2024 {
         --model input/model.pkl \
         --out_tsv inference_results.tsv
     """
-
 }
 
 
@@ -190,7 +188,6 @@ process train_valid_delvaeformer {
         ${cluster_id} \
         ${params.max_epochs} \
     """
-
 }
 
 
@@ -225,7 +222,6 @@ process train_valid_hipredelformer {
         ${cluster_id} \
         ${params.max_epochs} \
     """
-
 }
 
 
@@ -272,7 +268,52 @@ process fit_delvaeformer {
     #      see main.nf for details
     cp models/delvaeformer.ckpt "${out_dir}/${params.model_ckpt_suffix_delvaeformer}"
     """
+}
 
+
+/*
+fit hipredelformer model
+*/
+process fit_hipredelformer {
+
+    label 'lightning'
+
+    publishDir "${out_dir}",
+                pattern: 'models/*.ckpt',
+                mode: 'copy'
+
+    input:
+        path "input/dataset.pt"
+        val wandb_key
+
+    output:
+        path "models/hipredelformer.ckpt"
+
+    script:
+    """
+    CACHEBUST=0
+
+    export TORCH_HOME=${torch_cache_dir}
+
+    if [ -z "\${PYTHONPATH:-}" ]; then \\
+        export PYTHONPATH="${projectDir}/src"; \\
+    else \\
+        export PYTHONPATH="${projectDir}/src:\$PYTHONPATH"; \\
+    fi
+
+    mkdir -p models
+
+    wandb login ${wandb_key}
+
+    fit_hipredelformer.py \
+        input/dataset.pt \
+        models/hipredelformer.ckpt \
+        ${params.max_epochs}
+
+    # TMP: this is a hack to save the model in the correct location
+    #      see main.nf for details
+    cp models/hipredelformer.ckpt "${out_dir}/${params.model_ckpt_suffix_hipredelformer}"
+    """
 }
 
 
@@ -307,5 +348,38 @@ process inference_delvaeformer {
         input/model.ckpt \
         inference_results.tsv
     """
+}
 
+
+/*
+run inference with HiPreDELFormer model
+*/
+process inference_hipredelformer {
+    
+    label 'lightning'
+
+    input:
+        path "input/dataset.pt"
+        path "input/model.ckpt"
+
+    output:
+        path "inference_results.tsv"
+
+    script:
+    """
+    CACHEBUST=0
+    
+    export TORCH_HOME=${torch_cache_dir}
+    
+    if [ -z "\${PYTHONPATH:-}" ]; then \\
+        export PYTHONPATH="${projectDir}/src"; \\
+    else \\
+        export PYTHONPATH="${projectDir}/src:\$PYTHONPATH"; \\
+    fi 
+
+    inference_hipredelformer.py \
+        input/dataset.pt \
+        input/model.ckpt \
+        inference_results.tsv
+    """
 }
