@@ -499,3 +499,29 @@ process fp_similarity {
             dataset/test_with_dist.tsv
         """
 }
+
+
+process extract_top_smiles {
+    cpus 1
+    memory "2 GB"
+
+    input:
+        path "input/scoring_file.tsv"
+        val scoring_column
+        val top_n
+        path "input/dataset.pq"
+
+    output:
+        path "dataset/smiles.txt"
+
+    script:
+    """
+        mkdir -p dataset
+        extract_top_smiles.py \
+            input/scoring_file.tsv \
+            $scoring_column \
+            $top_n \
+            input/dataset.pq \
+            dataset/smiles.txt
+    """
+}
