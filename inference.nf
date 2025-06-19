@@ -14,6 +14,7 @@ include { assign_to_existing_clusters } from './modules/dataset'
 include { make_known_ligands_deldataset } from './modules/dataset'
 include { assign_clusters } from './modules/dataset'
 include { make_deldataset } from './modules/dataset'
+include { fp_similarity } from './modules/dataset.nf'
 
 include { predict_wellnitz_2024 } from './modules/model_runs'
 include { inference_wellnitz_2024 } from './modules/model_runs'
@@ -134,14 +135,27 @@ workflow STEP_1_PREDICT {
 workflow STEP_2 {
 
     main:
-        dataset_smiles = Channel.fromPath("${step_1_known_ligands_csv}")
+        // Create known-ligands datasets in various formats
+        dataset_known_csv = Channel.fromPath("${step_1_known_ligands_csv}")
+        dataset_known_pq = make_known_ligands_parquet( dataset_known_csv )
+        dataset_known_smiles = dataset_known_csv
             .splitCsv(header: ["smiles", "ID"], skip: 1)
             .map { it -> it.smiles }
             .collectFile(newLine: true)
+        dataset_known_sdf = smiles2sdf(dataset_known_smiles)
 
-        dataset_sdf = smiles2sdf(dataset_smiles)
+        // Run gnina on known ligands
+        // gnina_known = gnina("${receptor_pdb}", dataset_sdf)
 
-        gnina_known_ligands = gnina("${receptor_pdb}", dataset_sdf)
+        // Run gnina on test compounds similar to known ligands
+        dataset_test_pq = Channel.fromPath("${step_1_test_pq}")
+        // fp_similarity returns a tsv with RandomID, max similarity, and which max
+        // Then we need to join this with the parquet to extract the smiles
+        // Thenwe convert the smiles to sdf
+        fp_similarity(dataset_known_pq, dataset_test_pq, params.mol_fp_for_distance)
+
+        // Run gnina on top model predictions
+        // predictions_delvaeformer = Channel.fromPath("inference/step_1/DELVAEFormer/inference_results.tsv")
 
 }
 

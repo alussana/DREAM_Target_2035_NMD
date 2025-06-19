@@ -32,6 +32,7 @@ Refs:
 
 */
 process gnina {
+    // Ran out of memory on A100
     label "H100"
     cpus 8
 

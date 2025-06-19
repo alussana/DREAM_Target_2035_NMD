@@ -465,3 +465,37 @@ process make_known_ligands_deldataset {
 
 }
 
+
+/*
+Calculate Tanimoto similarity between two sets of fingerprints.
+
+Takes two parquet files and a FP name. The first parquet contains the FP for
+the known ligands, the second parquet is the test dataset.
+Output will be a tsv file with all the compound LABELs in the second file
+(the target) and two extra columns with:
+1. the maximum similarity between the compound and any of the source ligands
+2. the row id of the ligand that achieved the maximum similarity (0-based)
+*/
+process fp_similarity {
+    cpus 1
+    memory "16 GB"
+
+    input:
+        path "input/known_ligands.pq"
+        path "input/test.pq"
+        val mol_fp_for_distance
+
+    output:
+        path "dataset/test_with_dist.tsv"
+
+    script:
+        """
+        mkdir -p dataset
+
+        fp_similarity.py \
+            input/known_ligands.pq \
+            input/test.pq \
+            $mol_fp_for_distance \
+            dataset/test_with_dist.tsv
+        """
+}
