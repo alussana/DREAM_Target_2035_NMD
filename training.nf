@@ -246,17 +246,20 @@ workflow STEP_1_KNOWN_LIGANDS_INFERENCE {
 
     main:
         // run inference of DELVAEFormer model
-        predictions_delvaeformer = inference_delvaeformer( dataset_pt, delvaeformer )
+        // TMP: skipped on Codon HPC, done in inference.nf
+        // predictions_delvaeformer = inference_delvaeformer( dataset_pt, delvaeformer )
 
         // run inference of Wellnitz model
         predictions_wellnitz = inference_wellnitz_2024( dataset_pt, wellnitz )
 
         // publish the results
-        pub_delvaeformer( predictions_delvaeformer, "inference/known_ligands/DELVAEFormer/inference_results.tsv" )
+        // TMP: skipped on Codon HPC, done in inference.nf
+        //pub_delvaeformer( predictions_delvaeformer, "inference/known_ligands/DELVAEFormer/inference_results.tsv" )
         pub_wellnitz( predictions_wellnitz, "inference/known_ligands/Wellnitz_2024/inference_results.tsv" )
 
     emit:
-        predictions_delvaeformer
+        // TMP: skipped on Codon HPC, done in inference.nf
+        //predictions_delvaeformer
         predictions_wellnitz
 
 }
