@@ -24,6 +24,7 @@ include { inference_delvaeformer } from './modules/model_runs'
 include { inference_hipredelformer } from './modules/model_runs'
 
 include { sel_n_delvaeformer_step_1 } from './modules/sel_n'
+include { sel_n_delvaeformer_step_2 } from './modules/sel_n'
 include { sel_n_hipredelformer_step_2 } from './modules/sel_n'
 
 include { smiles2sdf as smiles2sdf_known } from './modules/smiles_methods.nf'
@@ -240,14 +241,20 @@ workflow STEP_2_PREDICT {
                                                                     "${out_dir}/${params.model_ckpt_suffix_delvaeformer}",
                                                                     "${out_dir}/${params.model_ckpt_suffix_hipredelformer}" )
 
+        // run inference of DELVAEFormer model
+        predictions_delvaeformer = inference_delvaeformer( dataset_pt, 
+                                                           "${out_dir}/${params.model_ckpt_suffix_delvaeformer}" )
+
         // run inference on test dataset with HiPreDELFormer model
         predictions_hipredelformer = inference_hipredelformer( dataset_pt, 
                                                                "${out_dir}/${params.model_ckpt_suffix_hipredelformer}" )
         
-        // publish the results 
+        // publish the results
+        pub_delvaeformer( predictions_delvaeformer, "inference/step_2/DELVAEFormer/inference_results.tsv" )
         pub_hipredelformer( predictions_hipredelformer, "inference/step_2/HiPreDELFormer/inference_results.tsv" )
 
         // select top hits
+        top_hits_delvaeformer = sel_n_delvaeformer_step_2( predictions_delvaeformer )
         top_hits_hipredelformer = sel_n_hipredelformer_step_2( predictions_hipredelformer )
 
 }
