@@ -14,6 +14,9 @@ include { assign_to_existing_clusters } from './modules/dataset'
 include { make_known_ligands_deldataset } from './modules/dataset'
 include { assign_clusters } from './modules/dataset'
 include { make_deldataset } from './modules/dataset'
+include { fp_similarity } from './modules/dataset.nf'
+include { extract_top_smiles as extract_top_smiles_known_ligands } from './modules/dataset.nf'
+include { extract_top_smiles as extract_top_smiles_prediction } from './modules/dataset.nf'
 
 include { predict_wellnitz_2024 } from './modules/model_runs'
 include { inference_wellnitz_2024 } from './modules/model_runs'
@@ -23,8 +26,10 @@ include { inference_hipredelformer } from './modules/model_runs'
 include { sel_n_delvaeformer_step_1 } from './modules/sel_n'
 include { sel_n_hipredelformer_step_2 } from './modules/sel_n'
 
-include { smiles2sdf } from './modules/smiles_methods.nf'
-include { gnina } from './modules/smiles_methods.nf'
+include { smiles2sdf as smiles2sdf_known } from './modules/smiles_methods.nf'
+include { smiles2sdf as smiles2sdf_test } from './modules/smiles_methods.nf'
+include { run_gnina as run_gnina_known } from './modules/smiles_methods.nf'
+include { run_gnina as run_gnina_test } from './modules/smiles_methods.nf'
 
 
 // TMP: replicated from training.nf
@@ -134,14 +139,38 @@ workflow STEP_1_PREDICT {
 workflow STEP_2 {
 
     main:
-        dataset_smiles = Channel.fromPath("${step_1_known_ligands_csv}")
-            .splitCsv(header: ["smiles", "ID"], skip: 1)
+        // Create known-ligands datasets in various formats
+        dataset_known_csv = Channel.fromPath("${step_1_known_ligands_csv}")
+        dataset_known_pq = make_known_ligands_parquet( dataset_known_csv )
+        dataset_known_smiles = dataset_known_csv
+            .splitCsv( header: ["smiles", "ID"], skip: 1 )
             .map { it -> it.smiles }
-            .collectFile(newLine: true)
+            .collectFile( newLine: true )
+        dataset_known_sdf = smiles2sdf_known(dataset_known_smiles)
 
-        dataset_sdf = smiles2sdf(dataset_smiles)
+        // Run gnina on known ligands
+        gnina_known = run_gnina_known("${receptor_pdb}", dataset_known_sdf)
 
-        gnina_known_ligands = gnina("${receptor_pdb}", dataset_sdf)
+        // Run gnina on test compounds similar to known ligands
+        dataset_test_pq = Channel.fromPath("${step_2_test_pq}")
+        // Then we need to join this with the parquet to extract the smiles
+        // Thenwe convert the smiles to sdf
+        fp_similarity(dataset_known_pq, dataset_test_pq, params.mol_fp_for_distance)
+        top_smiles_known_ligands = extract_top_smiles_known_ligands(fp_similarity.out, "max_similarity", 10, dataset_test_pq)
+
+        // Run gnina on top model predictions
+        predictions_delformer = Channel.fromPath("inference/step_1/DELFOMER/inference_results.tsv")
+        top_smiles_prediction = extract_top_smiles_prediction(predictions_delformer, "Prediction", 20, dataset_test_pq)
+
+        top_smiles_known_ligands.concat(top_smiles_prediction)
+            .collectFile( keepHeader: true, skip: 1)
+            .splitText( keepHeader: true )
+            .unique()
+            .collectFile()
+            .set {all_top_smiles}
+
+        all_top_sdf = smiles2sdf_test(all_top_smiles)
+        gnina_top = run_gnina_test("${receptor_pdb}", all_top_sdf)
 
 }
 

@@ -31,7 +31,8 @@ Refs:
 - https://github.com/gnina/gnina
 
 */
-process gnina {
+process run_gnina {
+    // Ran out of memory on A100
     label "H100"
     cpus 8
 
