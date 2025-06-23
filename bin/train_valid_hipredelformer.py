@@ -71,7 +71,7 @@ def main():
     torch.set_float32_matmul_precision('medium')
 
     # initialise the wandb logger and name your wandb project
-    wandb_logger = WandbLogger(project='nonsense-mediated-decay', name=f'hipredelformer-cv_{val_cluster}')
+    wandb_logger = WandbLogger(project='nonsense-mediated-decay', name=f'hipredelformer_cv_{val_cluster}')
 
     # Load the custom Pytorch dataset (weights_only=False as the source is trusted)  
     dataset = torch.load(dataset_pt, weights_only=False)
