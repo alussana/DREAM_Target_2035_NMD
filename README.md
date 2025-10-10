@@ -27,10 +27,10 @@ Modify `process.executor`, `process.queue`, `workDir`, and `env.out_dir` accordi
 
 Set `params.torch_cache_dir` according to your preference.
 
-Alternatively, as a minimal example to run the workflow locally, just replace the `nextflow.config` with `misc/nextflow-local.config` (a backup `nextflow.config~` will be created):
+Alternatively, as a minimal example to run the workflow locally, just replace the `nextflow.config` with `nextflow-local.config` (a backup `nextflow.config~` will be created):
 
 ```bash
-mv misc/nextflow-local.config nextflow.config -b
+mv nextflow-local.config nextflow.config -b
 ```
 
 ## Dataset
