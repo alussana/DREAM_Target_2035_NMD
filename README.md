@@ -1,5 +1,6 @@
 # DREAM Target 2035 Challenge - Nonsense-mediated Decay Team
 
+
 ## Build the container image
 
 Requires [Docker](https://www.docker.com) and [Apptainer](https://apptainer.org).
@@ -10,6 +11,7 @@ docker save -o env/dream_target_2035_nmd.tar.gz dream_target_2035_nmd
 singularity build env/dream_target_2035_nmd.sif docker-archive://env/dream_target_2035_nmd.tar.gz
 ```
 
+
 ## WandB key
 
 Save [your WandB key](https://wandb.ai/authorize) in `wandb.key`. The workflow will look for this file to automatically save the logs and the artifacts that will be generated during the training of the models:
@@ -17,6 +19,7 @@ Save [your WandB key](https://wandb.ai/authorize) in `wandb.key`. The workflow w
 ```bash
 echo "<YOUR_WANB_API_KEY>" > wandb.key
 ```
+
 
 ## Customise `nextflow.config`
 
@@ -42,23 +45,20 @@ Data for model training and for inference need to be added manually at the locat
 
 Training data is the same as step 1. Test data should be download from [Synapse](https://www.synapse.org/Synapse:syn66736802) and saved at `${env.step_2_test_pq}`
 
+
 ## Run the workflow
 
 Build the models:
 
 ```bash
-nextflow run training.nf -resume -c nextflow.config -with-dag misc/flowchart_training.svg
+nextflow run training.nf -resume -c nextflow.config
 ```
-
-![flowchart](misc/flowchart_training.svg)
 
 Perform inference and hit selection:
 
 ```bash
-nextflow run inference.nf -resume -c nextflow.config -with-dag misc/flowchart_inference.svg
+nextflow run inference.nf -resume -c nextflow.config
 ```
-
-![flowchart](misc/flowchart_inference.svg)
 
 
 ## Results

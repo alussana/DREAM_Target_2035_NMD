@@ -8,12 +8,11 @@ def create_dataloaders(dataset, val_cluster, batch_size=128, num_workers=4, pin_
     Create training and validation DataLoaders for the DELVAE.
     
     Args:
-        dataset: PyTorch Dataset with attributes ECFP4, ECFP6, FCFP4, FCFP6, MACCS, RDK, AVALON, 
-                 ATOMPAIR, TOPTOR, CLUSTER_ID, LABEL
+        dataset: DELDataset 
         val_cluster: Cluster ID (0-based) to use for validation
         batch_size: Batch size for DataLoaders
         num_workers: Number of workers for DataLoaders
-        pin_memory: Whether to pin memory (recommended for GPU training)
+        pin_memory: Whether to pin memory, recommended for GPU training
         
     Returns:
         train_loader: DataLoader for training data
@@ -192,11 +191,10 @@ def create_inference_dataloader(dataset, batch_size=128, num_workers=4, pin_memo
     Create inference DataLoaders for the DELVAE.
     
     Args:
-        dataset: PyTorch Dataset with attributes ECFP4, ECFP6, FCFP4, FCFP6, MACCS, RDK, AVALON, 
-                 ATOMPAIR, TOPTOR, CLUSTER_ID
+        dataset: DELDataset
         batch_size: Batch size for DataLoaders
         num_workers: Number of workers for DataLoaders
-        pin_memory: Whether to pin memory (recommended for GPU training)
+        pin_memory: Whether to pin memory, recommended for GPU training
         
     Returns:
         train_loader: DataLoader for training data
@@ -270,11 +268,10 @@ def create_train_dataloader(dataset, batch_size=128, num_workers=4, pin_memory=T
     Create training and validation DataLoaders for the DELVAE.
     
     Args:
-        dataset: PyTorch Dataset with attributes ECFP4, ECFP6, FCFP4, FCFP6, MACCS, RDK, AVALON, 
-                 ATOMPAIR, TOPTOR, CLUSTER_ID, LABEL
+        dataset: DELDataset
         batch_size: Batch size for DataLoaders
         num_workers: Number of workers for DataLoaders
-        pin_memory: Whether to pin memory (recommended for GPU training)
+        pin_memory: Whether to pin memory, recommended for GPU training
         
     Returns:
         dataloader: DataLoader for training data

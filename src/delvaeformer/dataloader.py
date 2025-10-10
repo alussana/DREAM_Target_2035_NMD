@@ -8,12 +8,11 @@ def create_dataloaders(dataset, val_cluster, batch_size=128, num_workers=4, pin_
     Create training and validation DataLoaders for the DELVAE.
     
     Args:
-        dataset: PyTorch Dataset with attributes ECFP4, ECFP6, FCFP4, FCFP6, MACCS, RDK, AVALON, 
-                 ATOMPAIR, TOPTOR, CLUSTER_ID, LABEL
+        dataset: DELDataset
         val_cluster: Cluster ID (0-based) to use for validation
         batch_size: Batch size for DataLoaders
         num_workers: Number of workers for DataLoaders
-        pin_memory: Whether to pin memory (recommended for GPU training)
+        pin_memory: Whether to pin memory, recommended for GPU training
         
     Returns:
         train_loader: DataLoader for training data
@@ -61,9 +60,8 @@ def create_dataloaders(dataset, val_cluster, batch_size=128, num_workers=4, pin_
             avalon_list.append(sample[7])   # AVALON is at index 7
             atompair_list.append(sample[8]) # ATOMPAIRS is at index 8
             mw_list.append(sample[9])       # MW is at index 9
-            alogp_list.append(sample[10])    # ALOGP is at index 10
+            alogp_list.append(sample[10])   # ALOGP is at index 10
             labels.append(sample[12])       # LABEL (y) is at index 12 (CLUSTER_ID is at index 11)
-            #labels.append(sample[9])        # LABEL (y) is at index 8 (CLUSTER_ID is at index 8)
         
         # Convert lists to tensors
         return {
@@ -108,12 +106,11 @@ def create_strat_dataloaders(dataset, val_fold, batch_size=128, num_workers=4, p
     Create training and validation DataLoaders for the DELVAE.
     
     Args:
-        dataset: PyTorch Dataset with attributes ECFP4, ECFP6, FCFP4, FCFP6, MACCS, RDK, AVALON, 
-                 ATOMPAIR, TOPTOR, CLUSTER_ID, LABEL
+        dataset: DELDataset
         val_cluster: Cluster ID (0-based) to use for validation
         batch_size: Batch size for DataLoaders
         num_workers: Number of workers for DataLoaders
-        pin_memory: Whether to pin memory (recommended for GPU training)
+        pin_memory: Whether to pin memory, recommended for GPU training
         
     Returns:
         train_loader: DataLoader for training data
@@ -163,7 +160,6 @@ def create_strat_dataloaders(dataset, val_fold, batch_size=128, num_workers=4, p
             mw_list.append(sample[9])       # MW is at index 9
             alogp_list.append(sample[10])    # ALOGP is at index 10
             labels.append(sample[12])       # LABEL (y) is at index 12 (CLUSTER_ID is at index 11)
-            #labels.append(sample[9])        # LABEL (y) is at index 8 (CLUSTER_ID is at index 8)
         
         # Convert lists to tensors
         return {
@@ -208,11 +204,10 @@ def create_inference_dataloader(dataset, batch_size=128, num_workers=4, pin_memo
     Create inference DataLoaders for the DELVAE.
     
     Args:
-        dataset: PyTorch Dataset with attributes ECFP4, ECFP6, FCFP4, FCFP6, MACCS, RDK, AVALON, 
-                 ATOMPAIR, TOPTOR, CLUSTER_ID
+        dataset: DELDataset
         batch_size: Batch size for DataLoaders
         num_workers: Number of workers for DataLoaders
-        pin_memory: Whether to pin memory (recommended for GPU training)
+        pin_memory: Whether to pin memory, recommended for GPU training
         
     Returns:
         train_loader: DataLoader for training data
@@ -286,12 +281,11 @@ def create_train_dataloader(dataset, batch_size=128, num_workers=4, pin_memory=T
     Create training and validation DataLoaders for the DELVAE.
     
     Args:
-        dataset: PyTorch Dataset with attributes ECFP4, ECFP6, FCFP4, FCFP6, MACCS, RDK, AVALON, 
-                 ATOMPAIR, TOPTOR, CLUSTER_ID, LABEL
+        dataset: DELDataset
         batch_size: Batch size for DataLoaders
         num_workers: Number of workers for DataLoaders
-        pin_memory: Whether to pin memory (recommended for GPU training)
-        
+        pin_memory: Whether to pin memory, recommended for GPU training
+
     Returns:
         dataloader: DataLoader for training data
     """
@@ -324,7 +318,6 @@ def create_train_dataloader(dataset, batch_size=128, num_workers=4, pin_memory=T
             mw_list.append(sample[9])       # MW is at index 9
             alogp_list.append(sample[10])    # ALOGP is at index 10
             labels.append(sample[12])       # LABEL (y) is at index 12 (CLUSTER_ID is at index 11)
-            #labels.append(sample[9])        # LABEL (y) is at index 8 (CLUSTER_ID is at index 8)
         
         # Convert lists to tensors
         return {
