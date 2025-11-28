@@ -98,3 +98,34 @@ process sel_n_hipredelformer_step_2 {
 
 }
 
+/*
+Select top hits according to DEL-GNINA for step 2
+*/
+process sel_n_del_gnina_step_2 {
+
+    memory '16 GB'
+    cpus 4
+
+    publishDir "${out_dir}",
+                pattern: 'inference/step_2/sel_n/DEL_GNINA/*.csv',
+                mode: 'copy'
+
+    input:
+        path "input/predictions.tsv"
+
+    output:
+        path "inference/step_2/sel_n/DEL_GNINA/TeamNonsenseMediatedDecay.csv"
+
+    script:
+    """
+    mkdir -p inference/step_2/sel_n/DEL_GNINA
+
+    export PYTHONPATH="${projectDir}/src:\${PYTHONPATH:-}"
+
+    sel_n_v2.py \
+        input/predictions.tsv \
+        > inference/step_2/sel_n/DEL_GNINA/TeamNonsenseMediatedDecay.csv
+    """
+
+}
+

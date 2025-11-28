@@ -17,6 +17,7 @@ include { make_deldataset } from './modules/dataset'
 include { fp_similarity } from './modules/dataset.nf'
 include { extract_top_smiles as extract_top_smiles_known_ligands } from './modules/dataset.nf'
 include { extract_top_smiles as extract_top_smiles_prediction } from './modules/dataset.nf'
+include { extract_all_smiles } from './modules/smiles_methods.nf'
 
 include { predict_wellnitz_2024 } from './modules/model_runs'
 include { inference_wellnitz_2024 } from './modules/model_runs'
@@ -25,11 +26,14 @@ include { inference_hipredelformer } from './modules/model_runs'
 
 include { sel_n_delvaeformer_step_1 } from './modules/sel_n'
 include { sel_n_hipredelformer_step_2 } from './modules/sel_n'
+include { sel_n_del_gnina_step_2 } from './modules/sel_n'
 
 include { smiles2sdf as smiles2sdf_known } from './modules/smiles_methods.nf'
 include { smiles2sdf as smiles2sdf_test } from './modules/smiles_methods.nf'
 include { run_gnina as run_gnina_known } from './modules/smiles_methods.nf'
 include { run_gnina as run_gnina_test } from './modules/smiles_methods.nf'
+include { combine_gnina_results } from './modules/smiles_methods.nf'
+include { integrate_gnina_with_pred } from './modules/smiles_methods.nf'
 
 
 // TMP: replicated from training.nf
@@ -139,6 +143,7 @@ workflow STEP_1_PREDICT {
 workflow STEP_2 {
 
     main:
+/*
         // Create known-ligands datasets in various formats
         dataset_known_csv = Channel.fromPath("${step_1_known_ligands_csv}")
         dataset_known_pq = make_known_ligands_parquet( dataset_known_csv )
@@ -172,6 +177,33 @@ workflow STEP_2 {
         all_top_sdf = smiles2sdf_test(all_top_smiles)
         gnina_top = run_gnina_test("${receptor_pdb}", all_top_sdf)
 
+*/
+        receptor = Channel.fromPath("${receptor_pdb}")
+        dataset_test_pq = Channel.fromPath("${step_2_test_pq}")
+        predictions_delformer = Channel.fromPath("inference/step_1/DELFOMER/inference_results.tsv")
+        // Run gnina on all compounds
+        all_smiles_sorted = extract_all_smiles(predictions_delformer, "Prediction", dataset_test_pq)
+            .splitText(by: 256, file: true)
+            .map { it -> [it.name, it] }
+
+        all_smiles_sdf = smiles2sdf_test(all_smiles_sorted)
+        gnina_all = run_gnina_test(receptor.combine(all_smiles_sdf))
+
+}
+
+workflow STEP_2_COMBINE_GNINA {
+    main:
+        gnina_all = channel.fromPath("dataset/gnina/smiles.*.txt.{results.sdf.gz,input.sdf,input.smiles}")
+            .map { it -> [(it =~ /^(.*?\.txt)/)[0][1], it] }
+            .groupTuple(sort: true)
+            .map { it -> [it[1][2], it[1][0], it[1][1]] }
+        gnina_combined = combine_gnina_results(gnina_all).collectFile()
+
+        pred = Channel.fromPath("dataset/step_2/inference/HiPreDELFormer_inference_results.tsv")
+
+        gnina_pred = integrate_gnina_with_pred(gnina_combined, "${step_2_test_pq}", pred)
+
+        sel_n_del_gnina_step_2(gnina_pred)
 }
 
 
