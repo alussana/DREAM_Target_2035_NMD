@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
-from rdkit.Chem import Descriptors, RDKFingerprint, AllChem, MolFromSmiles, MACCSkeys
+from rdkit.Chem import Descriptors, MolFromSmiles, MACCSkeys
+import rdkit.Chem.rdFingerprintGenerator as rfg
 from rdkit.Avalon import pyAvalonTools
 import sys
 import polars as pl
@@ -9,14 +10,14 @@ import numpy as np
 def calculate_fingerprints(ligands):
     smiles = ligands["smiles"]
     mols = [MolFromSmiles(s) for s in smiles]
-    invgen = AllChem.GetMorganFeatureAtomInvGen()
-    ecfp4_gen = AllChem.GetMorganGenerator(radius=2, fpSize=2048)
-    fcfp4_gen = AllChem.GetMorganGenerator(radius=2, fpSize=2048, atomInvariantsGenerator=invgen)
-    ecfp6_gen = AllChem.GetMorganGenerator(radius=3, fpSize=2048)
-    fcfp6_gen = AllChem.GetMorganGenerator(radius=3, fpSize=2048, atomInvariantsGenerator=invgen)
-    toptor_gen = AllChem.GetTopologicalTorsionGenerator(fpSize=2048)
-    rdk_gen = AllChem.GetRDKitFPGenerator(fpSize=2048)
-    atompair_gen = AllChem.GetAtomPairGenerator(fpSize=2048)
+    invgen = rfg.GetMorganFeatureAtomInvGen()
+    ecfp4_gen = rfg.GetMorganGenerator(radius=2, fpSize=2048)
+    fcfp4_gen = rfg.GetMorganGenerator(radius=2, fpSize=2048, atomInvariantsGenerator=invgen)
+    ecfp6_gen = rfg.GetMorganGenerator(radius=3, fpSize=2048)
+    fcfp6_gen = rfg.GetMorganGenerator(radius=3, fpSize=2048, atomInvariantsGenerator=invgen)
+    toptor_gen = rfg.GetTopologicalTorsionGenerator(fpSize=2048)
+    rdk_gen = rfg.GetRDKitFPGenerator(fpSize=2048)
+    atompair_gen = rfg.GetAtomPairGenerator(fpSize=2048)
     
     data = {
         "RandomID": ligands["ID"],
