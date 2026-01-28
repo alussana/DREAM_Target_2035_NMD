@@ -21,6 +21,7 @@ include { make_strat_deldataset } from './modules/dataset'
 include { train_valid_delvaeformer } from './modules/model_runs'
 include { train_valid_hipredelformer } from './modules/model_runs'
 include { train_valid_wellnitz_2024 } from './modules/model_runs'
+include { train_valid_clara } from './modules/model_runs'
 include { strat_train_valid_delvaeformer } from './modules/model_runs'
 include { strat_train_valid_hipredelformer } from './modules/model_runs'
 include { fit_delvaeformer } from './modules/model_runs'
@@ -69,10 +70,13 @@ workflow STEP_1_CV {
         cv_input_ch = partitions.combine(dataset_pt)
 
         // run cross validation of DELVAEFormer model
-        train_valid_delvaeformer = train_valid_delvaeformer( cv_input_ch, wandb_key )
+        //train_valid_delvaeformer = train_valid_delvaeformer( cv_input_ch, wandb_key )
 
         // run cross validation of Wellnitz model
         //train_valid_wellnitz_2024( cv_input_ch, wandb_key )  TMP: error on Codon HPC
+
+        // run cross validation on CLaRA model
+        train_valid_clara = train_valid_clara( cv_input_ch, wandb_key )
 
 }
 
@@ -291,7 +295,7 @@ workflow STEP_1 {
         STEP_1_CV( train_dataset.dataset_pt, wandb_key )
 
         // perform full training on the training dataset with available models
-        models = STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
+        //models = STEP_1_FULL_TRAINING( train_dataset.dataset_pt, wandb_key )
 
         // TMP: because of weird Nextflow issues we run inference as a separate
         //      intependent workflow; see inference.nf
@@ -303,7 +307,7 @@ workflow STEP_1 {
         //predictions = STEP_1_INFERENCE( test_dataset.dataset_pt,
         //                                models.delvaeformer )
 
-        known_ligands_dataset = STEP_1_KNOWN_LIGANDS_DATASET( train_dataset.clusters.map { it -> it[1] } )
+        /*known_ligands_dataset = STEP_1_KNOWN_LIGANDS_DATASET( train_dataset.clusters.map { it -> it[1] } )
 
         known_ligands_predictions = STEP_1_KNOWN_LIGANDS_INFERENCE( known_ligands_dataset.dataset_pt,
                                                                     models.delvaeformer,
@@ -314,7 +318,7 @@ workflow STEP_1 {
 
     emit:
         train_dataset_pt
-        clusters
+        clusters*/
 
 }
 
@@ -362,9 +366,9 @@ workflow {
 
     step_1_out = STEP_1( wandb_key )
 
-    step_2_out = STEP_2( step_1_out.clusters,
+    /*step_2_out = STEP_2( step_1_out.clusters,
                          step_1_out.train_dataset_pt,
-                         wandb_key )
+                         wandb_key )*/
 
     PUBLISH_CONFIG()
 
